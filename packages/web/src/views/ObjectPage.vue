@@ -35,6 +35,7 @@ import PropertyValueEditor from '../components/PropertyValueEditor.vue'
 import QueryEditor from '../components/QueryEditor.vue'
 import QueryResults from '../components/QueryResults.vue'
 import ReverseRelations from '../components/ReverseRelations.vue'
+import ShareDialog from '../components/ShareDialog.vue'
 import WeblinkPanel from '../components/WeblinkPanel.vue'
 import WhiteboardCanvas from '../components/whiteboard/WhiteboardCanvas.vue'
 import DocEditor from '../editor/DocEditor.vue'
@@ -50,6 +51,7 @@ import { openRemoteText } from '../lib/remote-text.ts'
 import { PAGE_OBJECT_ID } from '../lib/page.ts'
 import { closesOnBack } from '../lib/back.ts'
 import { closePane, closePopup, copyObjectLink } from '../lib/open.ts'
+import { loadShare, shares } from '../lib/shares.ts'
 import { clone } from '../lib/clone.ts'
 import { chip, iconTextClasses, swatchClasses } from '../lib/colors.ts'
 import { colorSource, tagAncestors, tagColor } from '../lib/tags.ts'
@@ -692,6 +694,26 @@ async function addProperty() {
 // Menu ---------------------------------------------------------------------
 const menuAnchor = ref<HTMLElement | null>(null)
 const menuOpen = ref(false)
+// Public link (lib/shares.ts, docs/sharing.md): asked of the server when the page opens; the mark
+// shows while it is live. Not for a page in the trash or a template.
+const shareOpen = ref(false)
+const canShare = computed(() => !!object.value && !object.value.deletedAt && !info.value)
+const sharedPublicly = computed(() => canShare.value && !!shares.get(props.id))
+// Going to the trash or becoming a template ends the link on the server; coming back, it is asked
+// again, so the mark and the menu never show a link that no longer works.
+watch(
+  () => [props.id, !!object.value?.deletedAt || !!object.value?.template] as const,
+  ([id, ended], before) => {
+    if (embedded.value) return
+    if (ended && before?.[0] === id) shares.set(id, null)
+    else void loadShare(id)
+  },
+  { immediate: true }
+)
+function openShare() {
+  menuOpen.value = false
+  shareOpen.value = true
+}
 
 /** The sections to pin the object in, beside the More menu's row. */
 function pinFrom(event: MouseEvent) {
@@ -971,6 +993,15 @@ async function startFrom(template: ObjectRecord) {
         <div class="ml-auto flex items-center gap-1 text-ink-faint" :class="metaText">
           <span v-if="!boardLayout" :class="status === 'unsaved' && offline ? 'text-amber-600' : status === 'saved' ? 'max-sm:hidden' : ''" :title="authorship.title || undefined">{{ status === 'saved' ? t('object.edited', { when: formatRelative(object.updatedAt), by: authorship.by }) : status === 'saving' ? t('object.saving') : offline ? t('object.notSavedOffline') : t('object.unsaved') }}</span>
           <button
+            v-if="sharedPublicly"
+            class="inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-accent/12 px-2.5 text-xs font-semibold text-accent hover:bg-accent/17 max-md:h-11"
+            :title="t('share.markTitle')"
+            data-shared-mark
+            @click="openShare"
+          >
+            <span class="size-1.5 rounded-full bg-accent" aria-hidden="true" />{{ t('share.mark') }}
+          </button>
+          <button
             v-if="canPinToHome"
             class="grid h-7 w-7 place-items-center rounded-md ring-1 ring-line hover:bg-hover max-md:h-11 max-md:w-11"
             :class="pinnedToHome ? 'text-accent' : 'text-ink-soft hover:text-ink'"
@@ -985,12 +1016,17 @@ async function startFrom(template: ObjectRecord) {
           <button ref="menuAnchor" class="grid h-7 w-7 place-items-center rounded-md text-ink-soft ring-1 ring-line hover:bg-hover hover:text-ink max-md:h-11 max-md:w-11" :title="t('object.more')" @click="menuOpen = !menuOpen">
             <AppIcon fallback="ph:dots-three" :size="17" />
           </button>
+          <ShareDialog v-if="shareOpen && canShare" :object-id="object.id" @close="shareOpen = false" />
           <PopoverMenu v-model:open="menuOpen" :anchor="menuAnchor" placement="bottom-end" width="12rem">
             <RouterLink :to="`/t/${object.typeId}`" class="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-ink hover:bg-hover" :class="bodyText">
               <AppIcon fallback="ph:cube" /> {{ t('object.openType') }}
             </RouterLink>
             <button v-if="!object.deletedAt" class="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-ink hover:bg-hover" :class="bodyText" @click="copyObjectLink(object.id), (menuOpen = false)">
               <AppIcon fallback="ph:link" /> {{ t('nav.copyLink') }}
+            </button>
+            <button v-if="canShare" class="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-ink hover:bg-hover" :class="bodyText" data-share-menu @click="openShare">
+              <AppIcon fallback="ph:globe" /> {{ t('share.menu') }}
+              <span v-if="sharedPublicly" class="ml-auto pl-2 text-accent">{{ t('share.on') }}</span>
             </button>
             <template v-if="parentField && !object.deletedAt && !info">
               <button class="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-ink hover:bg-hover" :class="bodyText" data-make-subtask @click="moveUnder(true)">

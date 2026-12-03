@@ -257,6 +257,19 @@ CREATE TABLE IF NOT EXISTS invites (
   expires_at TEXT NOT NULL
 );
 
+-- Public read-only links to one object each (docs/sharing.md); server only, never synced. \`code\` is
+-- the link's secret; a new link always gets a new one. \`expires_at\` is NULL for a link that never expires.
+CREATE TABLE IF NOT EXISTS shares (
+  id         TEXT PRIMARY KEY,
+  code       TEXT NOT NULL UNIQUE,
+  object_id  TEXT NOT NULL UNIQUE,
+  space_id   TEXT NOT NULL,
+  created_by TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  expires_at TEXT
+);
+CREATE INDEX IF NOT EXISTS shares_space ON shares(space_id);
+
 -- Read-only calendars subscribed by URL. \`data\` is the last iCalendar text fetched.
 CREATE TABLE IF NOT EXISTS calendar_sources (
   id          TEXT PRIMARY KEY,

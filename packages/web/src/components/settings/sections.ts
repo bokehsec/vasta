@@ -9,6 +9,7 @@ export const SECTIONS = [
   { id: 'account', get label() { return t('settings.section.account') }, icon: 'ph:user-circle' },
   { id: 'space', get label() { return t('settings.section.space') }, icon: 'ph:planet' },
   { id: 'object-types', get label() { return t('settings.section.objectTypes') }, icon: 'ph:shapes' },
+  { id: 'shared-pages', get label() { return t('settings.section.sharedPages') }, icon: 'ph:globe' },
   // On the desktop app's own server: no other accounts, and the way to a real server.
   isLocalServer()
     ? { id: 'server', get label() { return t('settings.section.server') }, icon: 'ph:hard-drives' }

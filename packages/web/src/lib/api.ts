@@ -434,6 +434,21 @@ export interface ChannelState {
   tokens: number
 }
 
+/** An object's public link (docs/sharing.md): the server keeps them, never the replica. */
+export interface PublicShare {
+  code: string
+  objectId: Id
+  createdAt: string
+  /** Null: never expires. */
+  expiresAt: string | null
+}
+
+/** A link of a space, for Settings › Shared pages. */
+export interface SpaceShare extends PublicShare {
+  title: string
+  sharedBy: string
+}
+
 /** An item captured into a daily note (see server/src/inbox.ts). */
 export interface InboxItem {
   id: Id
@@ -457,6 +472,17 @@ const http = {
   summaries: (ids: Id[]) => request<ObjectSummary[]>('GET', `/api/objects?ids=${ids.map(encodeURIComponent).join(',')}`),
   object: (id: Id) => request<ObjectRecord>('GET', `/api/objects/${id}`),
   backlinks: (id: Id) => request<Backlink[]>('GET', `/api/objects/${id}/backlinks`),
+  /** The object's public link, or null (lib/shares.ts). */
+  share: (objectId: Id) => request<PublicShare | null>('GET', `/api/objects/${objectId}/share`),
+  /**
+   * Start sharing (a new link; an existing one comes back as it is), or, with the link's `code`, only
+   * change when that link stops working: null never, else in 7 or 30 days. With a code the object
+   * no longer has, the server refuses (409) and makes no link.
+   */
+  startShare: (objectId: Id, expiresInDays: null | 7 | 30, code?: string) =>
+    request<PublicShare>('PUT', `/api/objects/${objectId}/share`, { expiresInDays, ...(code === undefined ? {} : { code }) }),
+  stopShare: (objectId: Id) => request<void>('DELETE', `/api/objects/${objectId}/share`),
+  spaceShares: (spaceId: Id) => request<SpaceShare[]>('GET', `/api/shares?space=${encodeURIComponent(spaceId)}`),
   /** The id of the block at `path` in a field of the object's text, given one when it has none (core's blocks.ts). */
   blockId: async (objectId: Id, field: Id, path: number[]) => (await request<{ id: string }>('POST', `/api/objects/${objectId}/block-ids`, { field, path })).id,
   /** With `line`, the title and properties are read from it, e.g. `Dune author:"Frank Herbert"` (core's capture-line.ts). */
@@ -707,6 +733,8 @@ const local: Partial<Api> = {
   connectSparkyFitness: viaServer(http.connectSparkyFitness),
   syncSparkyFitness: viaServer(http.syncSparkyFitness),
   disconnectSparkyFitness: viaServer(http.disconnectSparkyFitness),
+  // A page made on this device reaches the server before it is shared.
+  startShare: viaServer(http.startShare),
 }
 
 export const api = Object.fromEntries(

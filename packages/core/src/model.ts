@@ -221,6 +221,22 @@ export interface Invite {
   expiresAt: IsoDateTime
 }
 
+/**
+ * A public, read-only link to one object (docs/sharing.md): anyone with the code reads its title,
+ * cover, text and pictures, until a member stops it, it expires, or the object goes to the trash.
+ */
+export interface Share {
+  id: Id
+  /** The secret part of the link (/s/<code>). */
+  code: string
+  objectId: Id
+  spaceId: Id
+  createdBy: Id
+  createdAt: IsoDateTime
+  /** Absent: never expires. */
+  expiresAt?: IsoDateTime
+}
+
 // ---------------------------------------------------------------------------
 // Types
 

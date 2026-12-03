@@ -74,6 +74,7 @@ export default defineConfig({
   server: {
     host: '127.0.0.1',
     port: 5173,
-    proxy: { '/api': api, '/media': api, '/mcp': api },
+    // Public links' pages (/s/<code>, docs/sharing.md): a pattern, as "/s" alone would take /settings too.
+    proxy: { '/api': api, '/media': api, '/mcp': api, '^/s/': api },
   },
 })

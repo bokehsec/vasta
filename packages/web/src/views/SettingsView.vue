@@ -17,6 +17,7 @@ import ReminderSettings from '../components/settings/ReminderSettings.vue'
 import InsistentSettings from '../components/settings/InsistentSettings.vue'
 import ServerAccountsSettings from '../components/settings/ServerAccountsSettings.vue'
 import SessionSettings from '../components/settings/SessionSettings.vue'
+import SharedPagesSettings from '../components/settings/SharedPagesSettings.vue'
 import SpaceSettings from '../components/settings/SpaceSettings.vue'
 import ObjectTypesSettings from '../components/settings/ObjectTypesSettings.vue'
 import TelegramSettings from '../components/settings/TelegramSettings.vue'
@@ -91,6 +92,7 @@ onBeforeUnmount(() => scroller?.removeEventListener('scroll', onScroll))
       <AccountSettings />
       <SpaceSettings />
       <ObjectTypesSettings />
+      <SharedPagesSettings />
       <ServerAccountsSettings />
       <ImportSettings />
       <SnippetSettings />

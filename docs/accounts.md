@@ -40,6 +40,9 @@ The space name at the top of the sidebar opens a menu to switch spaces, create o
 
 Creating accounts stays on the server's terminal, below: there are no sign-ups.
 
+To let someone without an account read one page, a member gives it a public, read-only link
+(a page's ⋯ menu › Share publicly…): see [sharing.md](sharing.md).
+
 API behind it: `PUT /api/auth/me`, `GET|DELETE /api/auth/telegram`, `POST /api/auth/telegram/code`,
 `GET|DELETE /api/auth/sessions` (list; log out the others), `DELETE /api/auth/sessions/:id`,
 `POST /api/spaces`, `DELETE /api/spaces/:id` (owners; body `{ "name": "<the space's name>" }`),

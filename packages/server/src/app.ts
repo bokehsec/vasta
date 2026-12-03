@@ -72,6 +72,8 @@ import { MAX_PULL_LIMIT, MAX_PUSH_CHANGES, MAX_TEXT_OBJECTS, pull, push, textUpd
 import { buildExport, zipExport } from './export.ts'
 import { ImportError, MAX_IMPORT_BYTES, Migration, importRows, type ImportBatch, type MigrationInput } from './transfer.ts'
 import { WeblinkError, WeblinkService } from './weblinks.ts'
+import { NOT_SHARED, SHARED_IMAGE, notSharedHtml, shareMediaKeys, sharePageHtml, shareTitle } from './share-page.ts'
+import { SHARE_EXPIRIES, ShareError, ShareGone, ShareService, type ShareExpiry } from './shares.ts'
 
 const CONTENT_TYPES: Record<string, string> = {
   png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml',
@@ -185,6 +187,7 @@ export function createApp({ store, media, now = () => new Date().toISOString(), 
   const users = accounts ?? new AccountService({ store, now, capture: baseCapture, ...(captureToken ? { legacyCaptureToken: captureToken } : {}) })
   const sparkyService = sparkyfitness ?? new SparkyFitnessService({ store, feed, now })
   const calendarService = calendars ?? new CalendarService({ store, feed, now })
+  const shares = new ShareService({ store, now })
   const changed = (object: Pick<ObjectRecord, 'id' | 'spaceId' | 'typeId' | 'updatedAt'>) =>
     feed.emit({ kind: 'object', id: object.id, spaceId: object.spaceId, typeId: object.typeId, updatedAt: object.updatedAt })
   const typeChanged = (type: ObjectType) => feed.emit({ kind: 'type', id: type.id, spaceId: type.spaceId })
@@ -1718,6 +1721,54 @@ export function createApp({ store, media, now = () => new Date().toISOString(), 
     return c.json(result)
   })
 
+  // Public links (shares.ts, docs/sharing.md): any member of the object's space starts, changes or
+  // stops one, and sees every link of the space. The guard above answers 404 outside its spaces.
+  const shareJson = (share: ReturnType<ShareService['get']>) =>
+    share ? { code: share.code, objectId: share.objectId, createdAt: share.createdAt, expiresAt: share.expiresAt ?? null } : null
+  api.get('/objects/:id/share', (c) => {
+    if (!store.getObject(c.req.param('id'))) return c.json({ error: 'not found' }, 404)
+    return c.json(shareJson(shares.get(c.req.param('id'))))
+  })
+  /**
+   * `{ expiresInDays: null | 7 | 30 }` starts sharing (a new link; an existing one is answered as
+   * it is). With the link's `code` too, only changes when that link stops working: 409 when the
+   * object no longer has it, and no link is made.
+   */
+  api.put('/objects/:id/share', async (c) => {
+    if (!store.getObject(c.req.param('id'))) return c.json({ error: 'not found' }, 404)
+    const body = await c.req.json<unknown>().catch(() => undefined)
+    const fields = body && typeof body === 'object' && !Array.isArray(body) ? (body as { expiresInDays?: unknown; code?: unknown }) : undefined
+    if (!fields || !('expiresInDays' in fields) || !SHARE_EXPIRIES.includes(fields.expiresInDays as ShareExpiry)) {
+      return c.json({ error: 'expiresInDays must be null, 7 or 30' }, 400)
+    }
+    if (fields.code !== undefined && typeof fields.code !== 'string') return c.json({ error: 'code must be a string' }, 400)
+    const days = fields.expiresInDays as ShareExpiry
+    try {
+      const share = fields.code === undefined ? shares.start(c.req.param('id'), userOf(c).id, days) : shares.setExpiry(c.req.param('id'), fields.code, days)
+      return c.json(shareJson(share))
+    } catch (error) {
+      if (error instanceof ShareGone) return c.json({ error: error.message }, 409)
+      if (error instanceof ShareError) return c.json({ error: error.message }, 400)
+      throw error
+    }
+  })
+  api.delete('/objects/:id/share', (c) => {
+    if (!store.getObject(c.req.param('id'))) return c.json({ error: 'not found' }, 404)
+    shares.stop(c.req.param('id'))
+    return c.body(null, 204)
+  })
+  api.get('/shares', (c) => {
+    const spaceId = c.req.query('space') ?? ''
+    if (!store.getSpace(spaceId) || !allowed(c, spaceId)) return c.json({ error: 'not found' }, 404)
+    return c.json(
+      shares.list(spaceId).flatMap((share) => {
+        const object = store.getObject(share.objectId)
+        if (!object || object.deletedAt) return []
+        return [{ ...shareJson(share)!, title: shareTitle(object, store.getType(object.typeId)), sharedBy: store.getUser(share.createdBy)?.name ?? '' }]
+      })
+    )
+  })
+
   // Capture API: bearer tokens only; captures go to the token owner's spaces -------------
   const captureApi = new Hono<Env>()
   captureApi.use(captureAuth)
@@ -1827,14 +1878,72 @@ export function createApp({ store, media, now = () => new Date().toISOString(), 
     }
     if (!file) return c.json({ error: 'not found' }, 404)
     const extension = path.extname(key).slice(1)
-    return c.body(file.body, file.range ? 206 : 200, {
+    const status = file.range ? 206 : 200
+    const headers = {
       'content-type': CONTENT_TYPES[extension] ?? 'application/octet-stream',
       'content-length': String(file.length),
       'accept-ranges': 'bytes',
       ...(file.range ? { 'content-range': `bytes ${file.range.start}-${file.range.end}/${file.size}` } : {}),
       // Content-addressed, so it never changes; private because it needs a login.
       'cache-control': 'private, max-age=31536000, immutable',
-    })
+    }
+    // A HEAD sends no body: the file is closed now, not left open.
+    if (c.req.method === 'HEAD') {
+      await file.body.cancel()
+      return c.body(null, status, headers)
+    }
+    return c.body(file.body, status, headers)
+  })
+
+  // Public links (docs/sharing.md): no login. Every link that does not work answers the same 404,
+  // whether it never existed, expired, was stopped or its page is in the trash.
+  const PUBLIC_HEADERS = { 'x-robots-tag': 'noindex, nofollow', 'referrer-policy': 'no-referrer', 'x-content-type-options': 'nosniff', 'cache-control': 'no-store' }
+  const PAGE_HEADERS = {
+    ...PUBLIC_HEADERS,
+    'content-type': 'text/html; charset=utf-8',
+    'content-security-policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  }
+  /** The link and its object, or the answer for a link that does not work. */
+  const openShare = (c: Context) => {
+    const found = shares.resolve(c.req.param('code') ?? '')
+    return found ? { found } : { refused: c.body(notSharedHtml(NOT_SHARED), 404, PAGE_HEADERS) }
+  }
+  const sharePage = (found: NonNullable<ReturnType<ShareService['resolve']>>) => {
+    const sharer = store.getUser(found.share.createdBy)
+    return {
+      object: found.object,
+      type: store.getType(found.object.typeId),
+      sharedBy: sharer?.name ?? '',
+      code: found.share.code,
+      ...(sharer?.timeZone ? { timeZone: sharer.timeZone } : {}),
+      lookup: (id: Id) => {
+        const object = store.getObject(id)
+        return object ? { object, type: store.getType(object.typeId) } : undefined
+      },
+    }
+  }
+  app.get('/s/:code', (c) => {
+    const { found, refused } = openShare(c)
+    if (!found) return refused
+    return c.body(sharePageHtml(sharePage(found)), 200, PAGE_HEADERS)
+  })
+  /** Only the pictures that page shows, and only pictures. */
+  app.get('/s/:code/media/:key', async (c) => {
+    const { found, refused } = openShare(c)
+    if (!found) return refused
+    const key = c.req.param('key')
+    const notFound = () => c.body(notSharedHtml(NOT_SHARED), 404, PAGE_HEADERS)
+    const type = CONTENT_TYPES[path.extname(key).slice(1).toLowerCase()]
+    if (!isMediaKey(key) || !SHARED_IMAGE.test(key) || !type?.startsWith('image/') || !shareMediaKeys(sharePage(found)).has(key)) return notFound()
+    const file = await media.get(key)
+    if (!file) return notFound()
+    const headers = { ...PUBLIC_HEADERS, 'content-type': type, 'content-length': String(file.length) }
+    // A HEAD sends no body: the file is closed now, not left open.
+    if (c.req.method === 'HEAD') {
+      await file.body.cancel()
+      return c.body(null, 200, headers)
+    }
+    return c.body(file.body, 200, headers)
   })
 
   if (webDir) {
@@ -1862,7 +1971,7 @@ export function createApp({ store, media, now = () => new Date().toISOString(), 
     })
     app.use('*', serveStatic({ root: webDir }))
     app.get('*', async (c, next) => {
-      if (/^\/(api|media|assets|desktop)\//.test(c.req.path)) return c.json({ error: 'not found' }, 404)
+      if (/^\/(api|media|assets|desktop|s)\//.test(c.req.path)) return c.json({ error: 'not found' }, 404)
       c.header('cache-control', 'no-cache')
       return serveStatic({ root: webDir, path: 'index.html' })(c, next)
     })

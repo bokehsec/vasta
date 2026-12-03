@@ -39,7 +39,7 @@ export function objectRoute(id: Id, options: Pick<OpenOptions, 'block' | 'query'
  * Puts text on the clipboard: the clipboard API, else the older copy command (the API is missing on
  * a plain-http address, such as the server's LAN address). False when neither worked.
  */
-async function copyText(text: string): Promise<boolean> {
+export async function copyText(text: string): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(text)
     return true

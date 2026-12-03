@@ -4,6 +4,7 @@
 //   /media/    cache first (keys are content hashes)
 //   /api/ GET  network first, falling back to the last answer seen (read-only offline)
 //   /desktop/  never (the desktop app's downloads and update manifest)
+//   /s/        never (public links' pages: not the app, and never to be kept as its shell)
 // Changes (POST/PUT/DELETE), logins, the live event stream and sync (the local replica, which
 // keeps its own copy and must never take an old answer for a new one) always go to the network.
 // The app deletes the API and media caches when the user logs out (lib/session.ts).
@@ -76,7 +77,7 @@ self.addEventListener('fetch', (event) => {
   const request = event.request
   const url = new URL(request.url)
   if (request.method !== 'GET' || url.origin !== self.location.origin) return
-  if (url.pathname.startsWith('/desktop/')) return
+  if (url.pathname.startsWith('/desktop/') || url.pathname.startsWith('/s/')) return
   if (request.mode === 'navigate') return event.respondWith(networkFirst(request, SHELL, '/'))
   if (url.pathname.startsWith('/assets/')) return event.respondWith(cacheFirst(request, ASSETS, MAX_ASSETS))
   if (url.pathname.startsWith('/media/')) return event.respondWith(cacheFirst(request, MEDIA))

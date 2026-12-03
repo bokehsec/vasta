@@ -1,7 +1,7 @@
 // The store on Node.js (server, CLI tools): the shared store on the built-in node:sqlite, the
 // server's one-time migrations, and accounts (users, members, sessions, tokens), which never sync.
 import { DatabaseSync } from 'node:sqlite'
-import type { ApiToken, Id, InboxPreferences, Invite, Person, Space, SpaceMember, SpaceRole, TokenScope, User } from './model.ts'
+import type { ApiToken, Id, InboxPreferences, Invite, ObjectRecord, Person, Share, Space, SpaceMember, SpaceRole, TokenScope, User } from './model.ts'
 import { Store, rowToSpace, textHash, type Row } from './store.ts'
 
 export type { PulledRow, SqlDatabase, SyncRow, SyncTombstone } from './store.ts'
@@ -43,6 +43,18 @@ function rowToInvite(row: Row): Invite {
   }
 }
 
+function rowToShare(row: Row): Share {
+  return {
+    id: row.id as string,
+    code: row.code as string,
+    objectId: row.object_id as string,
+    spaceId: row.space_id as string,
+    createdBy: row.created_by as string,
+    createdAt: row.created_at as string,
+    ...(row.expires_at ? { expiresAt: row.expires_at as string } : {}),
+  }
+}
+
 function openDatabase(path: string): DatabaseSync {
   const db = new DatabaseSync(path)
   db.exec('PRAGMA journal_mode = WAL;')
@@ -58,6 +70,34 @@ export class NodeStore extends Store {
 
   protected override get recordsActivity() {
     return true
+  }
+
+  /**
+   * Every write of an object passes here, the app's, an agent's and a device's sync alike: one that
+   * puts it in the trash (or makes it a template) ends its public link for good, so restoring it
+   * does not bring the link back (docs/sharing.md).
+   */
+  override putObject(...args: Parameters<Store['putObject']>): ObjectRecord {
+    return this.transaction(() => {
+      const stored = super.putObject(...args)
+      if (stored.deletedAt || stored.template) this.db.prepare('DELETE FROM shares WHERE object_id = ?').run(stored.id)
+      return stored
+    })
+  }
+
+  /** A space going to the trash ends its links for good, as its objects' would: restoring it does not bring them back. */
+  override setSpaceDeleted(id: Id, at: string | null) {
+    this.transaction(() => {
+      super.setSpaceDeleted(id, at)
+      if (at) this.db.prepare('DELETE FROM shares WHERE space_id = ?').run(id)
+    })
+  }
+
+  override purgeObject(id: Id) {
+    this.transaction(() => {
+      super.purgeObject(id)
+      this.db.prepare('DELETE FROM shares WHERE object_id = ?').run(id)
+    })
   }
 
   constructor(path: string) {
@@ -278,5 +318,46 @@ export class NodeStore extends Store {
 
   deleteInvite(id: Id) {
     this.db.prepare('DELETE FROM invites WHERE id = ?').run(id)
+  }
+
+  // Public links to objects (shares.ts). Expired ones are deleted on the way where listed or read.
+
+  putShare(share: Share) {
+    this.db
+      .prepare('INSERT INTO shares (id, code, object_id, space_id, created_by, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .run(share.id, share.code, share.objectId, share.spaceId, share.createdBy, share.createdAt, share.expiresAt ?? null)
+  }
+
+  setShareExpiry(id: Id, expiresAt: string | undefined) {
+    this.db.prepare('UPDATE shares SET expires_at = ? WHERE id = ?').run(expiresAt ?? null, id)
+  }
+
+  /** The link of an object, while it has one that has not expired. */
+  objectShare(objectId: Id, now: string): Share | undefined {
+    this.db.prepare('DELETE FROM shares WHERE object_id = ? AND expires_at IS NOT NULL AND expires_at <= ?').run(objectId, now)
+    const row = this.db.prepare('SELECT * FROM shares WHERE object_id = ?').get(objectId) as Row | undefined
+    return row ? rowToShare(row) : undefined
+  }
+
+  /** The link a code opens, while it has not expired. */
+  findShare(code: string, now: string): Share | undefined {
+    const row = this.db.prepare('SELECT * FROM shares WHERE code = ?').get(code) as Row | undefined
+    if (!row) return undefined
+    const share = rowToShare(row)
+    if (share.expiresAt && share.expiresAt <= now) {
+      this.deleteShare(share.id)
+      return undefined
+    }
+    return share
+  }
+
+  /** A space's links, newest first. */
+  listShares(spaceId: Id, now: string): Share[] {
+    this.db.prepare('DELETE FROM shares WHERE space_id = ? AND expires_at IS NOT NULL AND expires_at <= ?').run(spaceId, now)
+    return (this.db.prepare('SELECT * FROM shares WHERE space_id = ? ORDER BY created_at DESC, id').all(spaceId) as Row[]).map(rowToShare)
+  }
+
+  deleteShare(id: Id) {
+    this.db.prepare('DELETE FROM shares WHERE id = ?').run(id)
   }
 }

@@ -285,6 +285,7 @@ extensions/browser/      "Save to Vasta" browser extension
 - [Reminders](docs/reminders.md): ntfy, Telegram and the desktop app
 - [Sync](docs/sync.md): how local-first sync works
 - [Export](docs/export.md): a space as Markdown, JSON and its files, to keep or take elsewhere
+- [Public links](docs/sharing.md): a read-only link to one page, for people without an account
 - [Whiteboards](docs/whiteboards.md): boards of object cards, text and arrows, and how they sync
 - [Import](docs/import.md): bringing your notes over from Capacities
 

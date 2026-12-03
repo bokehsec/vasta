@@ -8,6 +8,14 @@ GitHub release page.
 
 ### Added
 
+- **Share a page with anyone, by link.** A page's **⋯** menu has **Share publicly…**: turn on its
+  public link, copy it, and anyone with it can read the page in a browser without an account. They
+  see the title, cover, text and pictures, as the page is now, including later edits; never its
+  properties, comments or your other pages (pages you mention show as their title only and can't be
+  opened). Pictures are shared as the original files, including any location saved in them. The
+  link can stop working in 7 or 30 days, or never; **Stop sharing** ends it for good, and so does
+  moving the page (or its space) to the trash. A **Shared** mark on the page shows while its link is
+  live, and **Settings › Shared pages** lists every shared page of the space.
 - **Notes for agents on each type.** A type's settings have a new **Notes for agents** box under
   Description. Agents read it and follow it when they write that type's objects, but it isn't shown
   on the type's page, so long rules for agents no longer crowd the top of a page like Tasks. Agents

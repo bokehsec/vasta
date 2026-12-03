@@ -937,6 +937,7 @@ export class Store {
       this.db.prepare('DELETE FROM objects WHERE space_id = ?').run(id)
       this.db.prepare('DELETE FROM types WHERE space_id = ?').run(id)
       this.db.prepare('DELETE FROM calendar_sources WHERE space_id = ?').run(id)
+      this.db.prepare('DELETE FROM shares WHERE space_id = ?').run(id)
       this.db.prepare('UPDATE users SET capture_space_id = NULL WHERE capture_space_id = ?').run(id)
       // Nobody is a member any more, so no client pulls the space again: its tombstones can go too.
       this.db.prepare('DELETE FROM sync_tombstones WHERE space_id = ?').run(id)

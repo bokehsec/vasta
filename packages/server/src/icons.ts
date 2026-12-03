@@ -11,18 +11,41 @@ export const COMMON_ICONS = ['ph:star', 'ph:heart', 'ph:bookmark', 'ph:book-open
 
 export const ICON_HELP = `an emoji ("📚") or a Phosphor icon as ph:<name>, e.g. ${COMMON_ICONS.join(', ')}; weights as ph:<name>-fill, -bold, -duotone, -light or -thin. Every name: https://phosphoricons.com`
 
+type IconSet = { icons: Record<string, { body: string; width?: number; height?: number }>; aliases?: Record<string, { parent: string }>; width?: number; height?: number }
+
+let set: IconSet | null | undefined
 let names: Set<string> | null | undefined
+
+function phosphorSet(): IconSet | null {
+  if (set === undefined) {
+    try {
+      set = JSON.parse(readFileSync(createRequire(import.meta.url).resolve('@iconify-json/ph/icons.json'), 'utf8')) as IconSet
+    } catch {
+      set = null
+    }
+  }
+  return set
+}
 
 function phosphorNames(): Set<string> | null {
   if (names === undefined) {
-    try {
-      const set = JSON.parse(readFileSync(createRequire(import.meta.url).resolve('@iconify-json/ph/icons.json'), 'utf8')) as { icons: Record<string, unknown>; aliases?: Record<string, unknown> }
-      names = new Set([...Object.keys(set.icons), ...Object.keys(set.aliases ?? {})])
-    } catch {
-      names = null
-    }
+    const icons = phosphorSet()
+    names = icons ? new Set([...Object.keys(icons.icons), ...Object.keys(icons.aliases ?? {})]) : null
   }
   return names
+}
+
+/** A Phosphor icon ("ph:info") as an inline <svg> in the text's color, for pages the server draws (share-page.ts); undefined when unknown. */
+export function phosphorSvg(icon: string, size: number): string | undefined {
+  const icons = phosphorSet()
+  let name = /^ph:([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(icon)?.[1]
+  if (!icons || !name) return undefined
+  if (!icons.icons[name]) name = icons.aliases?.[name]?.parent
+  const found = name ? icons.icons[name] : undefined
+  if (!found) return undefined
+  const width = found.width ?? icons.width ?? 256
+  const height = found.height ?? icons.height ?? 256
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${width} ${height}" aria-hidden="true">${found.body}</svg>`
 }
 
 /** The Icon a text names, or why it names none. */
