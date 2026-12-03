@@ -12,26 +12,18 @@ import { channelIconName, formatCaptureTime, formatChannel, formatLongDay } from
 import { t } from '../lib/i18n.ts'
 import { openInNote, reviewed, useInbox } from '../lib/inbox.ts'
 import { openContextMenu } from '../lib/overlays.ts'
+import { preference } from '../lib/preferences.ts'
 import { greyButton } from '../lib/buttons.ts'
 import { bodyText, metaText, pageTitle } from '../lib/type-scale.ts'
 
 const STEP = 14
 const MAX_DAYS = 365
-const SHOW_DONE_KEY = 'vasta.inbox.showDone'
-
 const days = ref(STEP)
 const { items, loading, load, setDone } = useInbox(days)
-const showDone = ref(false)
-try {
-  showDone.value = localStorage.getItem(SHOW_DONE_KEY) === '1'
-} catch {}
-
-function toggleShowDone() {
-  showDone.value = !showDone.value
-  try {
-    localStorage.setItem(SHOW_DONE_KEY, showDone.value ? '1' : '0')
-  } catch {}
-}
+// Our build: the choice is an account preference, on every device (lib/preferences.ts moves the old
+// localStorage key there at start, so reading that key here would lose the choice on reload).
+const showDone = preference<boolean>('inbox/show-done', false, { scope: 'account' })
+const toggleShowDone = () => (showDone.value = !showDone.value)
 
 const doneCount = computed(() => items.value.filter((i) => i.done).length)
 const shown = computed(() => items.value.filter((i) => showDone.value || !i.done))
