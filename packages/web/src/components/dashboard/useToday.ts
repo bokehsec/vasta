@@ -1,17 +1,33 @@
 // What is on today in the open space (the calendar's day: entries and the daily note), for the
 // dashboard's Agenda and Today's note tiles. Loaded when a tile opens and again when something
 // changes in the space (debounced), or the day turns.
-import { onBeforeUnmount, onMounted, ref } from 'vue'
-import type { CalendarEntry, CalendarSource, Id } from '@vasta/core'
+// Our build: `entries` are what the Calendar's day lists (CalendarPage): overdue tasks with
+// today's, a task's plan and deadline on one day as one entry, closed tasks left out unless the
+// Calendar shows them, and a task ticked here kept, checked and struck with Undo, until the next
+// fresh look (lib/use-completion.ts).
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { isClosedTask, type CalendarEntry, type CalendarSource, type Id } from '@vasta/core'
 import { dayKey } from '../../lib/actions.ts'
 import { api } from '../../lib/api.ts'
 import { viewerTimeZone } from '../../lib/calendar.ts'
+import { mergeTaskDates } from '../../lib/calendar-tasks.ts'
 import { onChange } from '../../lib/events.ts'
-import { primeSummaries, workspace } from '../../lib/state.ts'
+import { preference } from '../../lib/preferences.ts'
+import { cachedSummary, primeSummaries, typesById, workspace } from '../../lib/state.ts'
+import { useEntryCompletion } from '../../lib/use-completion.ts'
 
 export function useToday() {
   const day = ref(dayKey())
-  const entries = ref<CalendarEntry[]>([])
+  const fetched = ref<CalendarEntry[]>([])
+  const showClosed = preference<boolean>('calendar/show-closed', false, { scope: 'account' })
+  const leftOut = (entry: CalendarEntry) => {
+    if (showClosed.value || !entry.objectId) return false
+    const summary = cachedSummary(entry.objectId)
+    return !!summary && isClosedTask(typesById.value.get(summary.typeId), summary)
+  }
+  const selected = computed(() => mergeTaskDates(fetched.value.filter((entry) => !leftOut(entry)), cachedSummary, typesById.value))
+  const { merge, settle } = useEntryCompletion({ selected: () => selected.value, resetOn: () => `${day.value}\u0000${showClosed.value}` })
+  const entries = computed(() => merge(selected.value))
   const sources = ref(new Map<Id, CalendarSource>())
   const noteId = ref<Id | undefined>()
   const loaded = ref(false)
@@ -26,7 +42,8 @@ export function useToday() {
       const data = await api.calendar(space.id, day.value, day.value, viewerTimeZone(), day.value)
       if (id !== seq) return
       primeSummaries(data.objects)
-      entries.value = data.entries.filter((e) => e.kind !== 'daily-note')
+      fetched.value = [...data.entries.filter((e) => e.kind !== 'daily-note'), ...data.overdue]
+      settle()
       noteId.value = data.entries.find((e) => e.kind === 'daily-note' && e.startDay === day.value)?.objectId
     } catch {
       // Offline without a replica: keep what was shown.

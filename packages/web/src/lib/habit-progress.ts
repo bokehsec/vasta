@@ -6,6 +6,7 @@
 // counted the same way everywhere.
 import { computed, toValue, type MaybeRefOrGetter, type Ref } from 'vue'
 import { preference } from './preferences.ts'
+import { formatLocale, weekdayOrder } from './i18n.ts'
 import { addDays, habitDayTotals, habitPausedOn, habitPercent, habitProgressSettings, habitReport, habitWeekPlan, mondayOf, type HabitChart, type HabitTally, type HabitTypeSettings, type ObjectType, type ObjectSummary } from '@vasta/core'
 
 export const CHARTS: { id: HabitChart; label: string; hint: string }[] = [
@@ -35,11 +36,21 @@ export const percentText = (tally: Pick<HabitTally, 'done' | 'expected'> | undef
   return value === undefined ? '—' : `${value}%`
 }
 
-const locale = typeof navigator !== 'undefined' ? navigator.language : 'en'
-const short = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' })
-const longDay = new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
-export const dayLabel = (day: string) => short.format(new Date(`${day}T00:00:00Z`))
-export const longDayLabel = (day: string) => longDay.format(new Date(`${day}T00:00:00Z`))
+// Dates and weekday names follow the person's regional formats (Settings › Appearance › Formats).
+const short = computed(() => new Intl.DateTimeFormat(formatLocale.value, { day: 'numeric', month: 'short', timeZone: 'UTC' }))
+const longDay = computed(() => new Intl.DateTimeFormat(formatLocale.value, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }))
+const weekdayName = computed(() => new Intl.DateTimeFormat(formatLocale.value, { weekday: 'short', timeZone: 'UTC' }))
+export const dayLabel = (day: string) => short.value.format(new Date(`${day}T00:00:00Z`))
+export const longDayLabel = (day: string) => longDay.value.format(new Date(`${day}T00:00:00Z`))
+
+// A habit's weekday ids (core habitWeekdays), 0 = Sunday as Date counts them.
+const WEEKDAY_IDS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const
+/** A habit's chosen weekdays in words ("Mon, Wed, Fri"), in the order the person's week runs. */
+export const weekdaysText = (ids: string[]) =>
+  weekdayOrder.value
+    .filter((day) => ids.includes(WEEKDAY_IDS[day] ?? ''))
+    .map((day) => weekdayName.value.format(new Date(Date.UTC(2026, 10, 1 + day)))) // 2026-11-01 is a Sunday
+    .join(', ')
 
 /** A week of the range with its tally; this week also with what it still plans. */
 export interface ProgressWeek {

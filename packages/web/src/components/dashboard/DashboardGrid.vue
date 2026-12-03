@@ -531,7 +531,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
           <AppIcon fallback="ph:plus" :size="14" />
         </button>
       </div>
-      <button v-if="!readonly" ref="addButton" class="flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-sm text-ink-soft ring-1 ring-line hover:bg-hover hover:text-ink" @click="addMenu">
+      <button v-if="!readonly" ref="addButton" class="flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-sm text-ink-soft ring-1 ring-line hover:bg-hover hover:text-ink" :aria-label="t('dashboard.addTile')" @click="addMenu">
         <AppIcon fallback="ph:plus" :size="15" /><span class="max-sm:hidden">{{ t('dashboard.addTile') }}</span>
       </button>
     </div>

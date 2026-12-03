@@ -7,7 +7,7 @@
 // a habit was paused count as days off; habits paused today sit at the bottom, faded.
 import { computed, toRef } from 'vue'
 import { HABIT_WEEKS_RANGES, habitPausedOn, habitPercent, habitWeekdays, habitWeeklyTarget, type HabitChart, type HabitTally, type HabitTypeSettings, type ObjectSummary, type ObjectType } from '@vasta/core'
-import { CHARTS, dayLabel, percentText, useHabitDisplay, useHabitProgress } from '../lib/habit-progress.ts'
+import { CHARTS, dayLabel, percentText, useHabitDisplay, useHabitProgress, weekdaysText } from '../lib/habit-progress.ts'
 import { isPhone } from '../lib/viewport.ts'
 import { swatchClasses } from '../lib/colors.ts'
 import { habitColor, useFoodHabits, useToday } from '../lib/habits.ts'
@@ -35,18 +35,12 @@ const shown = computed(() => {
 })
 const { report, byWeek, days } = useHabitProgress(shown, today, weeks)
 
-const locale = typeof navigator !== 'undefined' ? navigator.language : 'en'
-const weekdayName = new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' })
-// 2026-11-16 is a Monday: the weekday ids in order from it.
-const WEEKDAY_IDS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
-const weekdayLabel = (id: string) => weekdayName.format(new Date(`2026-11-${16 + WEEKDAY_IDS.indexOf(id)}T00:00:00Z`))
-
 /** A habit's goal in words: "3 a week", its weekdays, or every day. */
 function goalText(habit: ObjectSummary) {
   const weekly = habitWeeklyTarget(habit)
   if (weekly) return `${weekly} a week`
   const days = habitWeekdays(habit)
-  return days.length && days.length < 7 ? WEEKDAY_IDS.filter((d) => days.includes(d)).map(weekdayLabel).join(', ') : 'Every day'
+  return days.length && days.length < 7 ? weekdaysText(days) : 'Every day'
 }
 
 const rows = computed(() => {

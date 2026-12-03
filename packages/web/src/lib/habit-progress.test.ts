@@ -54,3 +54,18 @@ it('reads settings from before there were two charts as the nearest of today\'s'
   const display = useHabitDisplay(() => habits({ strip: 'days', place: 'above' } as unknown as ObjectType['habits']))
   expect(display.settings.value.chart).toBe('calendar')
 })
+
+it('names a habit’s weekdays in the regional formats, in the order the week runs', async () => {
+  const { region, weekStart } = await import('./i18n.ts')
+  const { dayLabel, weekdaysText } = await import('./habit-progress.ts')
+  region.value = 'en-GB'
+  weekStart.value = 'monday'
+  expect(weekdaysText(['sun', 'mon', 'fri'])).toBe('Mon, Fri, Sun')
+  expect(dayLabel('2026-12-03')).toBe('3 Dec')
+  weekStart.value = 'sunday'
+  expect(weekdaysText(['sun', 'mon', 'fri'])).toBe('Sun, Mon, Fri')
+  region.value = 'de-DE'
+  expect(dayLabel('2026-12-03')).toBe('3. Dez.')
+  region.value = 'auto'
+  weekStart.value = 'auto'
+})

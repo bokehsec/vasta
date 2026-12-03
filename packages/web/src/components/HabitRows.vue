@@ -8,7 +8,8 @@ import { addDays, habitDayState, habitPausedOn, habitProgress, habitSince, habit
 import { swatchClasses } from '../lib/colors.ts'
 import { quietButton } from '../lib/buttons.ts'
 import { habitAmountLabel, habitColor, habitStateWord } from '../lib/habits.ts'
-import { longDayLabel } from '../lib/habit-progress.ts'
+import { longDayLabel, weekdaysText } from '../lib/habit-progress.ts'
+import { formatLocale } from '../lib/i18n.ts'
 import { bodyText, metaText } from '../lib/type-scale.ts'
 import HabitCheck from './HabitCheck.vue'
 import HabitDaysSheet from './HabitDaysSheet.vue'
@@ -37,11 +38,7 @@ onMounted(showToday)
 watch(() => props.today, () => { selectedDay.value = props.today; void showToday() })
 watch(selectedDay, (day) => { if (day === props.today) void showToday() })
 
-const weekday = new Intl.DateTimeFormat(typeof navigator !== 'undefined' ? navigator.language : 'en', { weekday: 'narrow', timeZone: 'UTC' })
-const WEEKDAY_IDS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
-const weekdayName = new Intl.DateTimeFormat(typeof navigator !== 'undefined' ? navigator.language : 'en', { weekday: 'short', timeZone: 'UTC' })
-// 2026-11-16 is a Monday: the weekday ids in order from it.
-const weekdayLabel = (id: string) => weekdayName.format(new Date(`2026-11-${16 + WEEKDAY_IDS.indexOf(id)}T00:00:00Z`))
+const weekday = computed(() => new Intl.DateTimeFormat(formatLocale.value, { weekday: 'narrow', timeZone: 'UTC' }))
 
 const days = computed(() => Array.from({ length: 14 }, (_, i) => addDays(props.today, i - 13)))
 
@@ -52,7 +49,7 @@ const rows = computed(() =>
       const since = habitSince(habit)
       const paused = habitPausedOn(habit, props.today)
       const days_ = habitWeekdays(habit)
-      const goal = days_.length && days_.length < 7 ? WEEKDAY_IDS.filter((d) => days_.includes(d)).map(weekdayLabel).join(', ') : 'Every day'
+      const goal = days_.length && days_.length < 7 ? weekdaysText(days_) : 'Every day'
       const amount = habitTarget(habit) ? habitAmountLabel(habit, selectedDay.value) : ''
       const state = habitDayState(habit, selectedDay.value, props.today, since)
       const line = state === 'paused'

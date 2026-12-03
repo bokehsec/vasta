@@ -4,6 +4,7 @@
 import { computed } from 'vue'
 import { addDays, habitDayState, habitTarget, type ObjectSummary } from '@vasta/core'
 import { quietButton } from '../lib/buttons.ts'
+import { formatLocale } from '../lib/i18n.ts'
 import { bodyText, metaText } from '../lib/type-scale.ts'
 import BottomSheet from './BottomSheet.vue'
 import HabitCheck from './HabitCheck.vue'
@@ -14,7 +15,7 @@ const days = computed(() => Array.from({ length: 14 }, (_, i) => {
   const day = addDays(props.today, i - 13)
   return { day, state: habitDayState(props.habit, day, props.today) }
 }))
-const weekday = new Intl.DateTimeFormat(typeof navigator !== 'undefined' ? navigator.language : 'en', { weekday: 'narrow', timeZone: 'UTC' })
+const weekday = computed(() => new Intl.DateTimeFormat(formatLocale.value, { weekday: 'narrow', timeZone: 'UTC' }))
 </script>
 
 <template>

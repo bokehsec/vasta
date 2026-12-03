@@ -5,7 +5,7 @@
 import { reactive } from 'vue'
 import type { Id } from '@vasta/core'
 import { NetworkError, api, serverApi, type PublicShare, type SpaceShare } from './api.ts'
-import { locale, t } from './i18n.ts'
+import { formatLocale, t } from './i18n.ts'
 import { copyText } from './open.ts'
 import { lastError, notice } from './state.ts'
 
@@ -80,8 +80,8 @@ export function expiryOf(share: PublicShare): ShareExpiry {
  */
 export const shareLink = (code: string) => `${location.origin}/s/${code}`
 
-/** "3 Dec 2026", in the reader's language. */
-export const shareDate = (iso: string) => new Intl.DateTimeFormat(locale.value, { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(iso))
+/** "3 Dec 2026", in the owner's regional formats. */
+export const shareDate = (iso: string) => new Intl.DateTimeFormat(formatLocale.value, { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(iso))
 
 /** Put a link on the clipboard, else show it to copy by hand. */
 export async function copyShareLink(code: string) {

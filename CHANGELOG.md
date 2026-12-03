@@ -363,6 +363,13 @@ GitHub release page.
   dashboard's house button opens as your Home (sidebar, phone bar, ⌘` or G H, and where the app
   starts) while it is in the space and not in the trash. Your own Home page stays as it was:
   clearing the choice brings it back.
+- **Regional formats on habits and shared links too.** The Habits Tracker, Progress tab, phone
+  rows and a habit's days sheet, and the dates in Share publicly… and Settings › Shared pages,
+  follow **Settings › Appearance › Formats** instead of the browser's language. A habit's weekdays
+  ("Mon, Wed, Fri") are listed in the order your week starts.
+- **A dashboard's On today shows the Calendar's day.** Overdue tasks come first, a task planned and
+  due the same day is one entry, done and dropped tasks are left out (unless the Calendar shows
+  them), and a task you tick there stays checked with Undo until you come back.
 - **Buttons that look like buttons.** Buttons come in a few consistent kinds: the main action in
   dark ink (New Task, Save), a light blue one for a way into a feature or the action a page leads
   with (Review, Mark done), and grey for everyday actions (Cancel, Defer…, Drop, Sync now).

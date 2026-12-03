@@ -1,6 +1,7 @@
-// What a space opens on (Settings › Space › Opens on, Space.opensOn): "/" opens the chosen page, then
-// Today, then (cleared) the first pinned item again; a chosen page in the trash falls back to the
-// first pinned item. The setting is also changed in Settings with its picker.
+// What "/" opens in our build (Settings › Space › Opens on, Space.opensOn, and lib/home.ts): the
+// person's own Home page, which on their first visit is the space's chosen page when they made it;
+// Today when the space opens on Today; a Home page in the trash gives way to a new own Home page
+// (never the first pinned item). The setting is also changed in Settings with its picker.
 //   node startpage.mjs [chromium|webkit] [base]
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -19,6 +20,10 @@ const page = context.pages()[0] ?? (await context.newPage())
 const problems = []
 page.on('console', (m) => (m.type() === 'error' || m.type() === 'warning') && !/401|TextSelection endpoint|due to access control checks/.test(m.text()) && problems.push(`${m.type()}: ${m.text()}`))
 page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`))
+// A Home page just made on the device is asked about its public link before it reaches the server:
+// that 404 is expected (lib/shares.ts loadShare stays quiet); any other is a problem.
+let shareMisses = 0
+page.on('response', (r) => r.status() === 404 && (/\/api\/objects\/[^/]+\/share$/.test(new URL(r.url()).pathname) ? shareMisses++ : problems.push(`404: ${r.url()}`)))
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const step = (name) => console.log(`• ${name}`)
 async function until(check, what, timeout = 15000) {
@@ -80,27 +85,28 @@ async function opens(expected, what) {
 }
 const isToday = (url) => url.pathname === '/calendar' && url.searchParams.get('view') === 'day' && /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get('date') ?? '')
 
-step('nothing chosen: the first pinned item opens')
-await opens(`/o/${pinned.id}`, 'the first pinned item')
+/** Load "/" until it opens a page that `check` accepts (a device takes a moment to hear of a change made elsewhere). */
+const ownHome = async () => {
+  const id = /^\/o\/(.+)$/.exec(new URL(page.url()).pathname)?.[1]
+  return id ? (await get(`/api/objects/${id}`)) : undefined
+}
 
-step('a page: it opens, in place of the pinned item')
+step('a page chosen before the first visit: it becomes this person’s Home (they made it)')
 console.log('  saved:', JSON.stringify((await opensOn({ kind: 'object', id: wanted.id })).opensOn))
-await opens(`/o/${wanted.id}`, 'the chosen page')
+await opens(`/o/${wanted.id}`, 'the chosen page as Home')
 
 step('Today: the day view of today')
 await opensOn({ kind: 'today' })
 await opens(isToday, 'the day view')
 
-step('cleared: the first pinned item again')
+step('cleared: the same Home again, not the first pinned item')
 console.log('  saved:', JSON.stringify((await opensOn(null)).opensOn ?? 'nothing'))
-await opens(`/o/${pinned.id}`, 'the first pinned item again')
+await opens(`/o/${wanted.id}`, 'the Home page again')
 
-step('a page in the trash: the first pinned item')
-await opensOn({ kind: 'object', id: wanted.id })
-await opens(`/o/${wanted.id}`, 'the chosen page, before it is trashed')
+step('that Home page in the trash: a new own Home page, not the first pinned item')
 await page.request.delete(`${base}/api/objects/${wanted.id}`, { headers })
-await opens(`/o/${pinned.id}`, 'the first pinned item for a trashed page')
-await opensOn(null)
+await opens((url) => /^\/o\//.test(url.pathname) && ![`/o/${wanted.id}`, `/o/${pinned.id}`].includes(url.pathname), 'a new own Home page')
+await until(async () => (await ownHome())?.title === 'Home', 'the new page is called Home')
 
 // SETTINGS=0 skips this step (headless WebKit here does not settle on the Settings page: sprints.mjs stalls the same way).
 if (process.env.SETTINGS !== '0') {
@@ -120,6 +126,10 @@ if (process.env.SETTINGS !== '0') {
   await until(async () => !(await get('/api/spaces')).find((s) => s.id === space.id).opensOn, 'cleared')
 }
 
+for (let i = 0; i < shareMisses; i++) {
+  const at = problems.findIndex((p) => /^error: Failed to load resource: .*404/.test(p))
+  if (at >= 0) problems.splice(at, 1)
+}
 if (problems.length) console.log(problems.join('\n'))
 console.log(problems.length ? `done with ${problems.length} console problems` : 'ok')
 await browser.close()
