@@ -32,5 +32,9 @@ first** — no issue, PR, comment, reaction or roadmap item on `ariedotme/vasta`
   AI Docs (`dockbuntu` › Vasta current deployment, `Vasta Contributions — Overview`).
 - **`CHANGELOG.md`**: add what a change means for the people using Vasta under `## Unreleased`
   (Added, Changed, Fixed) in the same commit.
+- **Differences from upstream are tracked** on the AI Docs page `Vasta — our differences from
+  upstream (register)`. Update it in the same task as any change that adds a customization, drops
+  one, or gets one accepted upstream; re-measure it at each upstream release. Where upstream has
+  its own wording or code for the same thing, take upstream's (Rob, 2026-12-03).
 - Ideas, bugs and tech debt for later go to Rob, or onto the `Vasta Contributions` pages in AI
   Docs (`vasta-docs`) — never into the upstream repo's tracker or roadmap. Not in a `TODO.md`.
