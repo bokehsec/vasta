@@ -169,6 +169,11 @@ export interface User {
    * values are any JSON. Kept whole in one column; the app sends changes, not the map.
    */
   preferences?: Record<string, unknown>
+  /**
+   * The page each space opens with as Home (above Calendar in the sidebar, ⌘`), by space id; a
+   * space without one opens the person's own Home page (web `lib/home.ts`, Settings › Home).
+   */
+  home?: Record<Id, Id>
   createdAt: IsoDateTime
 }
 
@@ -244,7 +249,7 @@ export interface Share {
 export type SystemTypeKey =
   | 'page' | 'daily-note' | 'tag' | 'collection' | 'query' | 'task'
   | 'weblink' | 'date' | 'image' | 'pdf' | 'audio' | 'video' | 'file' | 'quote' | 'habit'
-  | 'food' | 'recipe' | 'nutrition-goal' | 'sprint' | 'whiteboard'
+  | 'food' | 'recipe' | 'nutrition-goal' | 'sprint' | 'whiteboard' | 'dashboard'
 
 export interface ObjectType {
   id: Id

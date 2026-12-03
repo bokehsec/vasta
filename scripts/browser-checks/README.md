@@ -51,7 +51,7 @@ the palette must open and receive focus. This tests the loading shortcut in both
     node toggles.mjs [base]      # Tab nests under the line above (a toggle), ⇧Tab takes it out, /Toggle on a written line (MODE=json too)
     node blockrefs.mjs [base]    # @Title#… mentions a block, @@ embeds one read-only; it follows edits; links open the block (MODE=json too)
     node channels.mjs [base]     # Settings › Capture channels and Telegram's chats (the bot's state faked)
-    node inbox.mjs [base]        # Settings › Inbox: the default Clear / Bring back and "Show cleared", a word of your own ("Mark triaged"), fading, in the inbox and the daily note
+    node inbox.mjs [base]        # Settings › Inbox: the default Mark reviewed / Mark not reviewed and "Show reviewed", a word of your own ("Mark triaged"), fading, in the inbox and the daily note
     node diagram.mjs [chromium|webkit] [base]      # Mermaid: /Diagram drawn, code hidden and shown, a mistake's line, ```mermaid typed (SHOTS=<dir>: light and dark)
     node import.mjs <export.zip> [base]   # Settings › Import: a Capacities full export into a new space, the report, a type and an object (SHOTS=<dir>)
     node nutrition.mjs [chromium|webkit] [base] [phone]   # food tracking: Settings, a weekly goal, the picker, editing, a recipe, portions, /food in ⌘K, the Nutrition page, kcal in the month (MODE=json too)

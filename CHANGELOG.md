@@ -356,8 +356,13 @@ GitHub release page.
 - **One row menu everywhere.** The menu of a task, note or other row is the same on a type's page
   and in a query: Open, Copy link, Pin, its quick actions and steps, and **Move to trash** (queries
   did not have it).
-- **Inbox: "Clear".** An inbox item's button is **Clear** (and **Bring back**), and the list says
-  "Show cleared". A word you chose in Settings › Inbox stays: the button reads "Mark" and your word.
+- **Inbox: "Reviewed" again.** The inbox uses Vasta's own wording once more: an item's button is
+  **Mark reviewed** (and **Mark not reviewed**), and the list says "Show reviewed"; "Clear" and
+  "Bring back" are gone. A word you chose in Settings › Inbox stays.
+- **Home with a chosen page.** A page you pick in **Settings › Home**, with **Use as Home** or a
+  dashboard's house button opens as your Home (sidebar, phone bar, ⌘` or G H, and where the app
+  starts) while it is in the space and not in the trash. Your own Home page stays as it was:
+  clearing the choice brings it back.
 - **Buttons that look like buttons.** Buttons come in a few consistent kinds: the main action in
   dark ink (New Task, Save), a light blue one for a way into a feature or the action a page leads
   with (Review, Mark done), and grey for everyday actions (Cancel, Defer…, Drop, Sync now).
@@ -467,6 +472,27 @@ GitHub release page.
 - **The ⋮⋮ handle of a block in a second or third column** sits in the gap before that column
   and holds still while the pointer goes to it. It sat at the page's left edge, so on the way the
   pointer crossed the first column and the handle jumped to a block there.
+
+## 0.15.0 (2026-12-03)
+
+### Added
+
+- **Dashboards.** A new built-in type: tabs, each a grid of tiles you drag and resize. Tiles hold
+  text of their own, pages and other objects (as a card, one line, their title and properties, or
+  their contents: a page's text you edit in place, a query's live results, a picture), new live
+  queries, today's note, what is on today, today's habits, and the inbox (marked reviewed in
+  place). Tiles fall into place with no gaps, and one set to fit its contents grows with them, so
+  columns flow like a masonry grid; each can have a color or no frame. Like a whiteboard, a dashboard fills its page with the details beside
+  it, and on a phone its tiles stack in one column.
+- **Home.** Pick a page (a dashboard, ideally) in **Settings › Home**, with the house button on a
+  dashboard, or with **Use as Home** in any page's menu: it becomes the first row of the sidebar,
+  above Calendar, opens with **⌘`** (or **G H**) and is where the app starts. Each person chooses
+  their own, per space. Off until you choose one.
+- **Regional formats apart from the language** ([#88](https://github.com/ariedotme/vasta/issues/88)).
+  **Settings › Appearance › Formats** chooses, on each device, the region dates, times and numbers
+  follow (British English with an English interface, say), a 12- or 24-hour clock, and the day
+  weeks start on: in the calendar, the mini month, date pickers, weekday choices and habit charts.
+  Left alone, formats follow the browser's own variant of the language (en-GB rather than en-US).
 
 ## 0.14.0 (2026-11-24)
 

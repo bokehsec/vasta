@@ -287,6 +287,7 @@ extensions/browser/      "Save to Vasta" browser extension
 - [Export](docs/export.md): a space as Markdown, JSON and its files, to keep or take elsewhere
 - [Public links](docs/sharing.md): a read-only link to one page, for people without an account
 - [Whiteboards](docs/whiteboards.md): boards of object cards, text and arrows, and how they sync
+- [Dashboards and Home](docs/dashboards.md): tabs of tiles in a grid, and the page a space opens with
 - [Import](docs/import.md): bringing your notes over from Capacities
 
 The server also describes its capture API at `/api/openapi.json` (OpenAPI 3.1).

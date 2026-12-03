@@ -4,7 +4,7 @@
 import { ref } from 'vue'
 import { authApi } from '../../lib/api.ts'
 import { t } from '../../lib/i18n.ts'
-import { DEFAULT_REVIEWED_LABEL, reviewed } from '../../lib/inbox.ts'
+import { reviewed } from '../../lib/inbox.ts'
 import { session } from '../../lib/session.ts'
 import SettingsSection from './SettingsSection.vue'
 import { errorText, field, label } from './styles.ts'
@@ -34,8 +34,8 @@ async function save() {
     <div class="space-y-4">
       <label :class="label" class="max-w-xs">
         {{ t('settings.inbox.wordLabel') }}
-        <input v-model="word" :class="field" :placeholder="DEFAULT_REVIEWED_LABEL" maxlength="40" @change="save" @keydown.enter="($event.target as HTMLInputElement).blur()" />
-        <span class="mt-1 block">The inbox offers “{{ reviewed.mark }}” and hides those items until you show them.</span>
+        <input v-model="word" :class="field" :placeholder="t('settings.inbox.defaultReviewed')" maxlength="40" @change="save" @keydown.enter="($event.target as HTMLInputElement).blur()" />
+        <span class="mt-1 block">{{ t('settings.inbox.wordHint', { word: reviewed.lower }) }}</span>
       </label>
       <label class="flex items-start gap-2.5 text-sm">
         <input v-model="fade" type="checkbox" class="mt-0.5 h-4 w-4 accent-[var(--color-accent)]" @change="save" />

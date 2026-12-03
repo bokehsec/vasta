@@ -7,7 +7,7 @@
 import { computed } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { isTodayRoute } from '../lib/actions.ts'
-import { myHomeId, openHome } from '../lib/home.ts'
+import { currentHomeId, openHome } from '../lib/home.ts'
 import { phonePlacePath, visiblePhonePlaces, type PhonePlace } from '../lib/phone-places.ts'
 import { newPlace, startNew } from '../lib/new-item.ts'
 import { lastError, notice, typesById, ui } from '../lib/state.ts'
@@ -17,10 +17,10 @@ import AppIcon from './AppIcon.vue'
 
 const route = useRoute()
 const router = useRouter()
-/** Home always belongs to this person, even when the space opens on Today or a shared page. */
-const homePath = computed(() => myHomeId.value ? `/o/${myHomeId.value}` : '/')
+/** Home: the page this person chose as Home, else their own Home page, even when the space opens on Today or a shared page. */
+const homePath = computed(() => currentHomeId.value ? `/o/${currentHomeId.value}` : '/')
 function active(place: PhonePlace) {
-  if (place.id === 'home') return !!myHomeId.value && route.path === homePath.value
+  if (place.id === 'home') return !!currentHomeId.value && route.path === homePath.value
   if (place.id === 'today') return isTodayRoute(route)
   if (place.id === 'calendar') return (route.path === '/calendar' || route.path.startsWith('/day/')) && !(visiblePhonePlaces.value.some((item) => item.id === 'today') && isTodayRoute(route))
   return !!place.to && route.path === place.to

@@ -18,7 +18,7 @@ import QuickAskHost from '../components/QuickAskHost.vue'
 import ReminderTasks from '../components/ReminderTasks.vue'
 import ReminderTaskDrawer from '../components/ReminderTaskDrawer.vue'
 import { authApi, type NagAnswer, type NagView } from '../lib/api.ts'
-import { locale, t, tc } from '../lib/i18n.ts'
+import { formatLocale, t, tc } from '../lib/i18n.ts'
 import { closeTakeover, takeoverReady } from '../lib/platform.ts'
 import { listen, speechLanguage, speechUnavailable, type Listening } from '../lib/speech.ts'
 import { isPhone } from '../lib/viewport.ts'
@@ -179,7 +179,7 @@ async function answer(kind: NagAnswer, extra: { texts?: string[]; reason?: strin
 
 function finish(view: NagView, kind: NagAnswer | 'elsewhere') {
   listening.value?.stop()
-  const until = new Date(Date.now() + view.snooze * 60_000).toLocaleTimeString(locale.value, { hour: '2-digit', minute: '2-digit' })
+  const until = new Date(Date.now() + view.snooze * 60_000).toLocaleTimeString(formatLocale.value, { hour: '2-digit', minute: '2-digit' })
   const habit = view.object?.system === 'habit'
   const snoozeMore = snoozeLeft.value === 1 ? t('reminders.view.snoozeClimbed') : snoozeCost.value
   after.value =

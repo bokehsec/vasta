@@ -6,10 +6,11 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { addDays, habitDayState, habitSparkyRule, habitFoodRule, habitProgress, habitStats, habitTarget, habitUnit, habitValue, isHabitDone, type ObjectRecord } from '@vasta/core'
 import { dayKey } from '../lib/actions.ts'
+import { startOfWeek } from '../lib/calendar.ts'
 import { swatchClasses } from '../lib/colors.ts'
 import { askHabitAmount, formatAmount, habitAmountLabel, habitColor, habitStateWord, setHabitAmount, stepHabit, useFoodHabits } from '../lib/habits.ts'
 import { percentText } from '../lib/habit-progress.ts'
-import { locale, t } from '../lib/i18n.ts'
+import { formatLocale, t } from '../lib/i18n.ts'
 import { bodyText, metaText, tinyText } from '../lib/type-scale.ts'
 import AppIcon from './AppIcon.vue'
 import HabitCheck from './HabitCheck.vue'
@@ -29,8 +30,8 @@ const color = computed(() => habitColor(habit.value))
 const target = computed(() => habitTarget(habit.value))
 const unit = computed(() => habitUnit(habit.value))
 
-const monthName = computed(() => new Intl.DateTimeFormat(locale.value, { month: 'short', timeZone: 'UTC' }))
-const longDay = computed(() => new Intl.DateTimeFormat(locale.value, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }))
+const monthName = computed(() => new Intl.DateTimeFormat(formatLocale.value, { month: 'short', timeZone: 'UTC' }))
+const longDay = computed(() => new Intl.DateTimeFormat(formatLocale.value, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }))
 const utc = (day: string) => new Date(`${day}T00:00:00.000Z`)
 
 // As many weeks as the width allows: 11px squares, 3px apart, a year at most.
@@ -46,11 +47,10 @@ onMounted(() => {
 })
 onBeforeUnmount(() => observer?.disconnect())
 
-/** Columns of weeks, Monday on top, ending with this week. */
+/** Columns of weeks, the week's first day on top, ending with this week. */
 const weeks = computed(() => {
   const count = Math.max(8, Math.min(53, Math.floor((width.value + GAP) / (CELL + GAP))))
-  const monday = addDays(today, -((utc(today).getUTCDay() + 6) % 7))
-  const start = addDays(monday, -7 * (count - 1))
+  const start = addDays(startOfWeek(today), -7 * (count - 1))
   return Array.from({ length: count }, (_, w) => Array.from({ length: 7 }, (_, d) => addDays(start, w * 7 + d)))
 })
 /** A month's name over the week its first day is in; one too close to the one before is left out. */

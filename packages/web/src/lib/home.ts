@@ -1,13 +1,18 @@
-// Home is an ordinary page, remembered per person and space. Keep the choice separate from
-// fetching and creating it, so a space's shared start page never becomes someone else's Home.
+// Home. Everyone has their own Home page in each space: an ordinary page, remembered per person and
+// space (the account preference `home/<spaceId>`) and made on first use. Keep that choice separate
+// from fetching and creating it, so a space's shared start page never becomes someone else's Home.
+// A page chosen in Settings › Home or with "Use as Home" (a dashboard, usually; kept on the account
+// as `user.home`) opens instead while it is still in the space and not in the trash; clearing the
+// choice gives the own Home page back, which is never changed by it. The sidebar's Home row, the
+// phone bar, ⌘` (or G H) and the app's start page all open that effective Home.
 import { computed } from 'vue'
 import { BODY_PROPERTY_ID, builtinTypeId, textToBlocks, type Doc, type DocNode, type Id, type ObjectSummary, type Space } from '@vasta/core'
 import { router } from '../router.ts'
 import { createObject } from './actions.ts'
-import { api } from './api.ts'
+import { api, authApi } from './api.ts'
 import { preference } from './preferences.ts'
 import { session } from './session.ts'
-import { lastError, workspace } from './state.ts'
+import { lastError, summaryOf, workspace } from './state.ts'
 
 type HomeObject = Pick<ObjectSummary, 'id' | 'spaceId' | 'deletedAt' | 'createdBy'>
 
@@ -43,12 +48,43 @@ const homePreference = (spaceId: () => Id | undefined) => preference<Id | undefi
   { scope: 'account', parse: (value) => typeof value === 'string' && value ? value : undefined }
 )
 const currentHome = homePreference(() => workspace.space?.id)
+/** The person's own Home page in the open space, once it has been made. */
 export const myHomeId = computed(() => currentHome.value)
+
+/** The page chosen as the open space's Home (Settings › Home, "Use as Home"), if any. */
+export const homeId = computed<Id | undefined>(() => (workspace.space ? session.user?.home?.[workspace.space.id] : undefined))
+
+/** A chosen page wins while it is in this space and not trashed; otherwise the person's own Home page. */
+export function effectiveHome(spaceId: Id, chosen: Pick<HomeObject, 'id' | 'spaceId' | 'deletedAt'> | undefined, own: Id | undefined): Id | undefined {
+  return chosen && chosen.spaceId === spaceId && !chosen.deletedAt ? chosen.id : own
+}
+
+/** The Home that opens in the open space, for highlights; a chosen page counts until its summary says otherwise. */
+export const currentHomeId = computed<Id | undefined>(() => {
+  const space = workspace.space
+  if (!space) return
+  const chosen = homeId.value
+  return effectiveHome(space.id, chosen ? summaryOf(chosen) ?? { id: chosen, spaceId: space.id } : undefined, myHomeId.value)
+})
 
 /** Share a lookup/create between the sidebar, the phone bar and the start page. */
 const pending = new Map<string, Promise<Id>>()
 
+/** The Home that opens: the chosen page when it is still usable here, else the person's own Home page. */
 export async function resolveHome(): Promise<Id | undefined> {
+  const space = workspace.space
+  const chosen = homeId.value
+  if (space && chosen) {
+    // Offline, trust the choice: the replica has it.
+    const [page] = await api.summaries([chosen]).catch(() => [{ id: chosen, spaceId: space.id }])
+    const id = effectiveHome(space.id, page, undefined)
+    if (id) return id
+  }
+  return resolveOwnHome()
+}
+
+/** The person's own Home page in the open space, made (or adopted, or copied from the start page) on first use. */
+export async function resolveOwnHome(): Promise<Id | undefined> {
   const space = workspace.space
   const userId = session.user?.id
   if (!space || !userId) return
@@ -119,6 +155,16 @@ export async function openHome() {
   try {
     const id = await resolveHome()
     if (id && workspace.space?.id === spaceId && session.user?.id === userId) await router.push(`/o/${id}`)
+  } catch (error) {
+    lastError.value = (error as Error).message
+  }
+}
+
+/** Make an object the open space's Home (null: back to the person's own Home page). */
+export async function setHome(objectId: Id | null) {
+  if (!workspace.space) return
+  try {
+    session.user = await authApi.updateProfile({ home: { spaceId: workspace.space.id, objectId } })
   } catch (error) {
     lastError.value = (error as Error).message
   }

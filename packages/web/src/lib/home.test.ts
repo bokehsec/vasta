@@ -8,20 +8,23 @@ type HomeObject = Pick<ObjectSummary, 'id' | 'spaceId' | 'deletedAt' | 'createdB
 const space = (extra: Partial<Space> = {}): Space => ({ id: 's', name: 'Space', sidebar: [], createdAt: '2026-11-19T00:00:00Z', ...extra })
 const page = (extra: Partial<HomeObject> = {}): HomeObject => ({ id: 'existing', spaceId: 's', createdBy: 'me', ...extra })
 const workspace = reactive<{ space: Space | null }>({ space: space() })
-const session = reactive({ user: { id: 'me' } as { id: string } | null })
+const session = reactive({ user: { id: 'me' } as { id: string; home?: Record<string, string> } | null })
 const lastError = ref('')
 const summaries = vi.fn<(ids: string[]) => Promise<HomeObject[]>>()
 const createObject = vi.fn<(typeId: string, data?: Partial<ObjectRecord>, open?: boolean) => Promise<{ id: string }>>(async () => ({ id: 'new-home' }))
 const object = vi.fn()
 const members = vi.fn<(spaceId: string) => Promise<{ userId: string; role: 'owner' | 'editor' }[]>>(async () => [])
 const push = vi.fn(async (_path: string) => {})
+const cached = reactive(new Map<string, HomeObject>())
+const summaryOf = vi.fn((id: string) => cached.get(id))
+const updateProfile = vi.fn(async (_changes: unknown) => ({ id: 'me' }))
 vi.mock('../router.ts', () => ({ router: { push } }))
 vi.mock('./actions.ts', () => ({ createObject }))
-vi.mock('./api.ts', () => ({ api: { summaries, object, members }, authApi: { updateProfile: vi.fn(async () => ({})) } }))
-vi.mock('./state.ts', () => ({ workspace, lastError }))
+vi.mock('./api.ts', () => ({ api: { summaries, object, members }, authApi: { updateProfile } }))
+vi.mock('./state.ts', () => ({ workspace, lastError, summaryOf }))
 vi.mock('./session.ts', () => ({ session }))
 
-const { copyHomeDoc, homePage, myHomeId, openHome, resolveHome } = await import('./home.ts')
+const { copyHomeDoc, currentHomeId, effectiveHome, homePage, myHomeId, openHome, resolveHome, setHome } = await import('./home.ts')
 const { getPreference, setPreference, startPreferences, stopPreferences } = await import('./preferences.ts')
 
 beforeEach(() => {
@@ -33,6 +36,7 @@ beforeEach(() => {
   workspace.space = space()
   session.user = { id: 'me' }
   lastError.value = ''
+  cached.clear()
   startPreferences({ id: 'me' })
 })
 afterEach(() => stopPreferences())
@@ -60,6 +64,72 @@ describe('choosing my Home', () => {
     expect(homePage(chosen, undefined, page({ createdBy: 'agents' }), 'me', new Set(['me']))).toBe('existing')
     expect(homePage(chosen, undefined, page({ createdBy: 'agents' }), 'me', new Set(['other']))).toBeUndefined()
     expect(homePage(chosen, undefined, page({ createdBy: 'other' }), 'me', new Set(['me', 'other']))).toBeUndefined()
+  })
+})
+
+describe('a page chosen as Home over my own Home page', () => {
+  const trashed = { deletedAt: '2026-12-01T00:00:00Z' }
+
+  it('lets a chosen page win only while it is in this space and not trashed', () => {
+    expect(effectiveHome('s', page({ id: 'dash' }), 'own')).toBe('dash')
+    expect(effectiveHome('s', page({ id: 'dash', ...trashed }), 'own')).toBe('own')
+    expect(effectiveHome('s', page({ id: 'dash', spaceId: 'elsewhere' }), 'own')).toBe('own')
+    expect(effectiveHome('s', undefined, 'own')).toBe('own')
+  })
+
+  it('resolves and opens the chosen page without touching my own Home page', async () => {
+    setPreference('account', 'home/s', 'existing')
+    session.user = { id: 'me', home: { s: 'dash' } }
+    summaries.mockResolvedValue([page({ id: 'dash' })])
+    expect(await resolveHome()).toBe('dash')
+    await openHome()
+    expect(push).toHaveBeenCalledWith('/o/dash')
+    expect(createObject).not.toHaveBeenCalled()
+    expect(myHomeId.value).toBe('existing')
+  })
+
+  it.each([
+    ['trashed', [page({ id: 'dash', ...trashed })]],
+    ['in another space', [page({ id: 'dash', spaceId: 'elsewhere' })]],
+    ['gone', []],
+  ])('falls back to my own Home page when the chosen one is %s', async (_, found) => {
+    setPreference('account', 'home/s', 'existing')
+    session.user = { id: 'me', home: { s: 'dash' } }
+    summaries.mockResolvedValueOnce(found as HomeObject[]).mockResolvedValue([page()])
+    expect(await resolveHome()).toBe('existing')
+    expect(createObject).not.toHaveBeenCalled()
+  })
+
+  it('uses my own Home page when the space has no chosen page (another space\'s choice does not count)', async () => {
+    setPreference('account', 'home/s', 'existing')
+    session.user = { id: 'me', home: { other: 'dash' } }
+    summaries.mockResolvedValue([page()])
+    expect(await resolveHome()).toBe('existing')
+    expect(summaries).not.toHaveBeenCalledWith(['dash'])
+  })
+
+  it('trusts the chosen page offline', async () => {
+    session.user = { id: 'me', home: { s: 'dash' } }
+    summaries.mockRejectedValueOnce(new Error('Offline'))
+    expect(await resolveHome()).toBe('dash')
+  })
+
+  it('highlights the chosen page until its summary says it is trashed', () => {
+    setPreference('account', 'home/s', 'existing')
+    expect(currentHomeId.value).toBe('existing')
+    session.user = { id: 'me', home: { s: 'dash' } }
+    expect(currentHomeId.value).toBe('dash')
+    cached.set('dash', page({ id: 'dash', ...trashed }))
+    expect(currentHomeId.value).toBe('existing')
+  })
+
+  it('clears the choice for this space only, leaving my own Home page as it was', async () => {
+    setPreference('account', 'home/s', 'existing')
+    updateProfile.mockResolvedValueOnce({ id: 'me' })
+    await setHome(null)
+    expect(updateProfile).toHaveBeenCalledWith({ home: { spaceId: 's', objectId: null } })
+    expect(myHomeId.value).toBe('existing')
+    expect(getPreference('account', 'home/s')).toBe('existing')
   })
 })
 

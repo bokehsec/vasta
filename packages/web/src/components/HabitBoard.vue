@@ -11,7 +11,7 @@ import { addDays, habitDayState, habitPausedOn, habitStats, habitTarget, habitUn
 import { swatchClasses } from '../lib/colors.ts'
 import { habitColor, useFoodHabits, useToday } from '../lib/habits.ts'
 import { percentText, useHabitDisplay, useHabitProgress } from '../lib/habit-progress.ts'
-import { locale, t } from '../lib/i18n.ts'
+import { formatLocale, t } from '../lib/i18n.ts'
 import { isPhone } from '../lib/viewport.ts'
 import { bodyText, metaText } from '../lib/type-scale.ts'
 import AppIcon from './AppIcon.vue'
@@ -34,7 +34,7 @@ const days = computed(() => {
   const count = beside.value ? 7 : 14
   return Array.from({ length: count }, (_, i) => addDays(today.value, i - (count - 1)))
 })
-const weekday = computed(() => new Intl.DateTimeFormat(locale.value, { weekday: 'narrow', timeZone: 'UTC' }))
+const weekday = computed(() => new Intl.DateTimeFormat(formatLocale.value, { weekday: 'narrow', timeZone: 'UTC' }))
 const utc = (day: string) => new Date(`${day}T00:00:00.000Z`)
 
 const habits = useFoodHabits(toRef(props, 'habits'))

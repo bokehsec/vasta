@@ -29,6 +29,8 @@ export const ADDED_COLUMNS: { table: string; column: string; definition: string 
   { table: 'users', column: 'inbox', definition: 'TEXT' },
   // JSON map of the person's display preferences (User.preferences).
   { table: 'users', column: 'preferences', definition: 'TEXT' },
+  // JSON User.home: each space's Home page, by space id.
+  { table: 'users', column: 'home', definition: 'TEXT' },
   // JSON NutritionSettings: food tracking turned on, and the space's meals.
   { table: 'spaces', column: 'nutrition', definition: 'TEXT' },
   // JSON SprintSettings: sprints turned on, and what the space calls them.

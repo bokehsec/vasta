@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Today keeps its route; every other start choice resolves the viewer’s own Home.
+// Today keeps its route; every other start choice opens the viewer’s Home: a page they chose as Home, else their own Home page.
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { openToday, todayRoute } from '../lib/actions.ts'

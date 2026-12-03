@@ -19,7 +19,7 @@ import {
   setSectionIcon,
 } from '../lib/actions.ts'
 import { displayTitle } from '../lib/format.ts'
-import { myHomeId, openHome } from '../lib/home.ts'
+import { currentHomeId, openHome } from '../lib/home.ts'
 import { t, typeName, typePluralName, type MessageKey } from '../lib/i18n.ts'
 import { startNew } from '../lib/new-item.ts'
 import { parseViewItem, pinnedView as pinnedViewOf, viewItem } from '../lib/view-pins.ts'
@@ -417,8 +417,8 @@ async function pickType(type: ObjectType) {
     </PopoverMenu>
 
     <nav class="vasta-sidebar-nav flex-1 overflow-y-auto px-2 pb-6" :class="[phoneUiText, bodyText]" @dragleave="leaveNav" @drop="dropHere">
-      <button class="w-full text-left" :class="row(!!myHomeId && route.path === `/o/${myHomeId}`)" :title="`Home (${keysOf('home')})`" @click="openHome">
-        <AppIcon fallback="ph:house" class="text-ink-soft" /> Home
+      <button class="w-full text-left" :class="row(!!currentHomeId && route.path === `/o/${currentHomeId}`)" :title="`${t('common.home')} (${keysOf('home')})`" @click="openHome">
+        <AppIcon fallback="ph:house" class="text-ink-soft" /> {{ t('common.home') }}
         <kbd :class="hint">{{ keysOf('home') }}</kbd>
       </button>
       <RouterLink to="/calendar" :class="row(route.path === '/calendar')" :title="t('nav.calendarTooltip', { calendar: keysOf('calendar'), today: keysOf('today') })">

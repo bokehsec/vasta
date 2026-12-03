@@ -368,10 +368,14 @@ export function createApp({ store, media, now = () => new Date().toISOString(), 
     }
   }
 
-  /** Name, time zone (null: the server's), capture space (null: the first space), inbox preferences and display preferences (a change to them: keys set, null removes). */
+  /**
+   * Name, time zone (null: the server's), capture space (null: the first space), inbox preferences,
+   * display preferences (a change to them: keys set, null removes) and a space's Home page
+   * (`home: { spaceId, objectId }`, objectId null: the person's own Home page).
+   */
   authApi.put('/me', appAuth, (c) =>
     accountChange(c, async () => {
-      type Profile = { name?: string; timeZone?: string | null; captureSpaceId?: string | null; inbox?: InboxPreferences | null; preferences?: Record<string, unknown> }
+      type Profile = { name?: string; timeZone?: string | null; captureSpaceId?: string | null; inbox?: InboxPreferences | null; preferences?: Record<string, unknown>; home?: { spaceId?: unknown; objectId?: unknown } }
       const body = await c.req.json<Profile>().catch(() => ({}) as Profile)
       const changes = {
         ...(typeof body.name === 'string' ? { name: body.name } : {}),
@@ -379,6 +383,9 @@ export function createApp({ store, media, now = () => new Date().toISOString(), 
         ...(body.captureSpaceId === null || typeof body.captureSpaceId === 'string' ? { captureSpaceId: body.captureSpaceId } : {}),
         ...(typeof body.inbox === 'object' ? { inbox: body.inbox } : {}),
         ...(body.preferences && typeof body.preferences === 'object' ? { preferences: body.preferences } : {}),
+        ...(body.home && typeof body.home.spaceId === 'string' && (body.home.objectId === null || typeof body.home.objectId === 'string')
+          ? { home: { spaceId: body.home.spaceId, objectId: body.home.objectId as string | null } }
+          : {}),
       }
       return c.json(users.updateProfile(c.get('auth').user.id, changes))
     })

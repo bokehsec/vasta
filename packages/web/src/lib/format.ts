@@ -1,5 +1,5 @@
 import { channelIcon, type DateValue, type ObjectSummary, type ObjectType } from '@vasta/core'
-import { locale, t, type MessageKey } from './i18n.ts'
+import { formatLocale, t, type MessageKey } from './i18n.ts'
 import { tagAncestors } from './tags.ts'
 
 interface Formatters {
@@ -14,7 +14,7 @@ interface Formatters {
 const formatterCache = new Map<string, Formatters>()
 
 function formatters(): Formatters {
-  const tag = locale.value
+  const tag = formatLocale.value
   let entry = formatterCache.get(tag)
   if (!entry) {
     entry = {
@@ -60,7 +60,7 @@ function shortPartsFor(loc: string) {
  * A date as a list row shows it: "Tue Nov 17", with the time ("Tue Nov 17, 9:00 AM") when the value
  * has one, and no year while it is this year's. Other years keep formatDate's longer form.
  */
-export function formatDateShort(value: DateValue, now: Date = new Date(), loc: string = locale.value): string {
+export function formatDateShort(value: DateValue, now: Date = new Date(), loc: string = formatLocale.value): string {
   const timed = value.resolution === 'time'
   const yearOf = (iso: string) => (timed ? new Date(iso).getFullYear() : new Date(iso).getUTCFullYear())
   if (yearOf(value.start) !== now.getFullYear() || (value.end && yearOf(value.end) !== now.getFullYear())) return formatDate(value)
@@ -82,7 +82,7 @@ export function formatLongDay(iso: string): string {
 }
 
 /** A day ("YYYY-MM-DD") as "Nov 24", with the year when it is not this one (a line in a note). */
-export function formatDayShort(day: string, now: Date = new Date(), loc: string = locale.value): string {
+export function formatDayShort(day: string, now: Date = new Date(), loc: string = formatLocale.value): string {
   const date = new Date(`${day}T00:00:00.000Z`)
   return date.getUTCFullYear() === now.getFullYear() ? shortPartsFor(loc).day.format(date) : formatDate({ start: date.toISOString(), resolution: 'day' })
 }

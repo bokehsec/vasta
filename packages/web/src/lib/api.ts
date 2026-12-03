@@ -312,6 +312,8 @@ export interface ProfileInput {
   inbox?: InboxPreferences | null
   /** Display preferences to change (lib/preferences.ts): a key set, or null to remove it. */
   preferences?: Record<string, unknown>
+  /** The page a space opens as Home; objectId null gives back the person's own Home page there. */
+  home?: { spaceId: Id; objectId: Id | null }
 }
 
 export const authApi = {
