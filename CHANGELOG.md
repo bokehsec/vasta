@@ -8,9 +8,9 @@ GitHub release page.
 
 ### Fixed
 
-- **Apple Mail links stay links.** A link to an email (`message://…`, as Mail copies it) pasted or
-  set in a note lost its address; it now stays a link in the editor and in previews such as the
-  Inbox, and the desktop app opens it in Mail.
+- **Links to an email in Mail stay links.** A link to an email (`message://…`) pasted or set in a
+  note lost its address; it now stays a link in the editor and in previews such as the Inbox. The
+  address pasted on its own becomes a link to it, not a `mailto:` link to part of it.
 
 ## 0.15.0 (2026-12-03)
 

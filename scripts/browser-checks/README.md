@@ -26,7 +26,7 @@ other addresses; never point them at the dev server on 5173/5174 or at productio
     node blocks.mjs [chromium|webkit] [base]   # block colors, copy link to block, opening it, ids of duplicates (MODE=json too)
     node quotes.mjs [chromium|webkit] [base]   # save a passage as a quote, open it from the highlight, delete it (MODE=json too)
     node handover.mjs [base]     # a second tab takes the replica over when the first closes
-    node mail-links.mjs [base]   # an Apple Mail message: link pasted into a captured item stays a link, is saved and shows in the Inbox; a pasted javascript: link does not (MODE=json too)
+    node mail-links.mjs [base]   # an Apple Mail message: link pasted into a captured item stays a link, is saved and shows in the Inbox; a pasted javascript: link does not; the address pasted as plain text becomes one link to it; clicking a link whose address is not a valid URL throws nothing (MODE=json too)
     node capture.mjs [base]      # /Type in quick capture (embedded in today's note), a relation's values, ⌘K, the panel's bridge (MODE=json too)
     node toggles.mjs [base]      # Tab nests under the line above (a toggle), ⇧Tab takes it out, /Toggle on a written line (MODE=json too)
     node blockrefs.mjs [base]    # @Title#… mentions a block, @@ embeds one read-only; it follows edits; links open the block (MODE=json too)

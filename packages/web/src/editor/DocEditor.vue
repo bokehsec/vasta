@@ -35,6 +35,14 @@ const props = defineProps<{
 const emit = defineEmits<{ change: [doc: Doc] }>()
 const router = useRouter()
 
+const isUrl = (href: string) => {
+  try {
+    return !!new URL(href, location.href)
+  } catch {
+    return false
+  }
+}
+
 /** The app's own page a link points to (vasta://o/<id>, or this server's /o/<id>…), if it is one. */
 function appPath(href: string): string | undefined {
   if (href.startsWith('vasta://')) return `/${href.slice('vasta://'.length)}`
@@ -63,8 +71,16 @@ const editor = useEditor({
         return true
       }
       const link = (event.target as HTMLElement | null)?.closest?.('a[href]')
-      if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return false
-      const path = appPath(link.getAttribute('href')!)
+      if (!link || event.button !== 0) return false
+      const href = link.getAttribute('href')!
+      // An address that is not a URL opens nothing (an email's id in Apple Mail's message: link may
+      // not make one); appPath and the link extension's window.open would throw on it.
+      if (!isUrl(href)) {
+        event.preventDefault()
+        return true
+      }
+      if (event.metaKey || event.ctrlKey || event.shiftKey) return false
+      const path = appPath(href)
       if (!path) return false
       event.preventDefault()
       void router.push(path)

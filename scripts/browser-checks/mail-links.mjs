@@ -1,6 +1,7 @@
 // Apple Mail message: links (test env only): pasted into a captured item in today's note, the link
 // stays a link in the editor, is saved, and shows as a link in the Inbox's preview; a pasted
-// javascript: link still becomes plain text.
+// javascript: link still becomes plain text; the address pasted as plain text becomes one link to
+// it (no mailto: link inside it); clicking a link whose address is not a valid URL throws nothing.
 //   node mail-links.mjs [base]      MODE=json: with the replica turned off (HTTP mode)
 import { chromium } from 'playwright'
 
@@ -51,7 +52,7 @@ await page.keyboard.type(' ')
 const paste = (html, text) =>
   page.evaluate(([html, text]) => {
     const data = new DataTransfer()
-    data.setData('text/html', html)
+    if (html) data.setData('text/html', html)
     data.setData('text/plain', text)
     document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
   }, [html, text])
@@ -63,6 +64,26 @@ const links = await page.locator('.vasta-doc a').evaluateAll((as) => as.map((a) 
 console.log('  links in the editor:', JSON.stringify(links))
 if (!links.some(([text, h]) => text === 'the email' && h === href)) throw new Error('the message: link was not kept in the editor')
 if (links.some(([text, h]) => text === 'not a link' || /javascript/i.test(h ?? ''))) throw new Error('the javascript: link was kept')
+
+step('the address pasted as plain text becomes one link to it')
+await page.keyboard.type(' then ')
+await paste('', href)
+await sleep(300)
+await page.keyboard.type(' ')
+await sleep(300)
+const plain = await page.locator('.vasta-doc a').evaluateAll((as) => as.map((a) => [a.textContent, a.getAttribute('href')]))
+console.log('  links in the editor:', JSON.stringify(plain))
+if (!plain.some(([text, h]) => text === href && h === href)) throw new Error('the pasted address is not a link to it')
+if (plain.some(([, h]) => /^mailto:/i.test(h ?? ''))) throw new Error('a mailto: link inside the pasted address')
+
+step('clicking a link whose address is not a valid URL throws nothing')
+context.on('page', (opened) => void opened.close())
+await page.keyboard.type('and ')
+await paste('<a href="message://%3Cabc@[10.0.0.1]%3E">odd host</a>', 'odd host')
+await sleep(300)
+await page.locator('.vasta-doc a', { hasText: 'odd host' }).last().click()
+await sleep(500)
+if (problems.length) throw new Error(problems.join('\n'))
 
 step('it is saved')
 await until(async () => JSON.stringify((await get(`/api/objects/${captured.dailyNoteId}`)).content).includes(href), 'the link on the server')

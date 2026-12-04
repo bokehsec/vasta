@@ -210,7 +210,7 @@ const SlashMenu = Extension.create<SlashContext>({
 /**
  * Pasting a bare URL inserts it as a link, then offers to turn it into a mention of a weblink
  * object or an embed of one (saved with its page's metadata, or the one saved before). Links to
- * the app itself are only links.
+ * the app itself, and Apple Mail's links to an email (message:), are only links.
  */
 const UrlPaste = Extension.create({
   name: 'urlPaste',
@@ -221,14 +221,17 @@ const UrlPaste = Extension.create({
         key: new PluginKey('url-paste'),
         props: {
           handlePaste: (view, event) => {
-            const url = bareUrl(event.clipboardData?.getData('text/plain') ?? '')
+            const text = event.clipboardData?.getData('text/plain')?.trim() ?? ''
+            // A message: address whole, not the mailto: link the paste rules would find inside it.
+            const mail = /^message:\S+$/i.test(text) ? text : undefined
+            const url = bareUrl(text) ?? mail
             const { selection, schema } = view.state
             // With text selected, the link extension turns the selection into a link.
             if (!url || !selection.empty || selection.$from.parent.type.spec.code || !schema.marks.link) return false
             const from = selection.from
             view.dispatch(view.state.tr.insert(from, schema.text(url, [schema.marks.link.create({ href: url })])))
             // A link to this app's own pages (a block, an object) stays a link.
-            if (new URL(url).origin !== location.origin) offerWeblink(editor, url, from, from + url.length)
+            if (!mail && new URL(url).origin !== location.origin) offerWeblink(editor, url, from, from + url.length)
             return true
           },
         },
