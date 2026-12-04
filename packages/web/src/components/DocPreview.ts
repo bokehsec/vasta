@@ -13,7 +13,7 @@ import MermaidDiagram from './MermaidDiagram.vue'
 import ObjectChip from './ObjectChip.vue'
 import ObjectLink from './ObjectLink.vue'
 
-const safeHref = (href: string) => (/^(https?:|mailto:)/i.test(href) ? href : undefined)
+const safeHref = (href: string) => (/^(https?:|mailto:|message:)/i.test(href) ? href : undefined)
 
 function withMark(child: VNode | string, mark: DocMark): VNode | string {
   switch (mark.type) {

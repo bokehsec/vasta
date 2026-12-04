@@ -6,6 +6,12 @@ GitHub release page.
 
 ## Unreleased
 
+### Fixed
+
+- **Apple Mail links stay links.** A link to an email (`message://…`, as Mail copies it) pasted or
+  set in a note lost its address; it now stays a link in the editor and in previews such as the
+  Inbox, and the desktop app opens it in Mail.
+
 ## 0.15.0 (2026-12-03)
 
 ### Added

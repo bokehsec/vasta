@@ -23,7 +23,15 @@ const jsonAttr = (name: string) => ({
 export const VastaStarterKit = StarterKit.configure({
   heading: { levels: [1, 2, 3, 4] },
   underline: false,
-  link: { openOnClick: true, autolink: true, HTMLAttributes: { target: '_blank', rel: 'noopener noreferrer' } },
+  link: {
+    openOnClick: true,
+    autolink: true,
+    // `message:` is Apple Mail's link to an email (message://%3Cid@host%3E), which TipTap's own list
+    // of schemes drops. Allowed here, not in `protocols`, which would register it with linkify and
+    // warn for every editor made after the first.
+    isAllowedUri: (url, ctx) => ctx.defaultValidate(url) || /^message:/i.test(url),
+    HTMLAttributes: { target: '_blank', rel: 'noopener noreferrer' },
+  },
   codeBlock: false,
 })
 

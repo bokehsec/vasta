@@ -155,4 +155,20 @@ describe('editor schema', () => {
     fragment.insert(0, [new Y.XmlElement('mystery'), new Y.XmlElement('paragraph')])
     expect(readContent(ydoc)).toEqual({ body: { type: 'doc', content: [paragraph()] } })
   })
+
+  it('keeps Apple Mail message: links, and still refuses script-like and unknown schemes', () => {
+    const link = vastaSchema().marks.link!
+    // The href a link renders (no DOM here, so its toDOM spec is read directly), and whether a
+    // pasted <a href> keeps its link.
+    const rendered = (href: string) => String((link.spec.toDOM!(link.create({ href }), true) as [string, Record<string, unknown>])[1].href)
+    const pasted = (href: string) => (link.spec.parseDOM![0]!.getAttrs as (dom: unknown) => unknown)({ getAttribute: () => href }) !== false
+    for (const href of ['message://%3Cabc123@mail.example.com%3E', 'MESSAGE://%3Cabc123@mail.example.com%3E', 'message:%3Cabc123@mail.example.com%3E', 'https://example.com', 'mailto:a@example.com']) {
+      expect(rendered(href)).toBe(href)
+      expect(pasted(href)).toBe(true)
+    }
+    for (const href of ['javascript:alert(1)', 'JavaScript:alert(1)', ' javascript:alert(1)', '\u0001javascript:alert(1)', 'java\tscript:alert(1)', 'data:text/html,<script>alert(1)</script>', 'vbscript:msgbox(1)', 'messages://x', 'xmessage://x', 'file:///etc/passwd']) {
+      expect(rendered(href)).toBe('')
+      expect(pasted(href)).toBe(false)
+    }
+  })
 })
