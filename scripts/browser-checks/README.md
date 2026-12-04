@@ -20,6 +20,7 @@ other addresses; never point them at the dev server on 5173/5174 or at productio
     node firstsync.mjs [chromium|webkit]   # LAST_OBJECT=<id>: also open it offline
     node refused.mjs             # a refused change: toast, Settings list, dismiss (PHONE=1, SHOTS=<dir>)
     node httpsave.mjs            # HTTP mode: a rename made elsewhere while typing is not undone
+    node type-events.mjs         # a second page: a type made, renamed, and three select options added quickly while type saves answer late show without a reload (MODE=json too)
     node calendar.mjs [chromium|webkit] [base] [phone]   # repeating dates: drag, resize, the three choices, bars, a repeating task's checkbox; phone = long press (chromium)
     node table.mjs [chromium|webkit] [base]   # Columns menu, resizing, filters through a relation (MODE=json too)
     node formula.mjs [chromium|webkit] [base]  # a formula column, writing one in Type settings, sort, filter, the object page (MODE=json too)

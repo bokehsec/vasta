@@ -27,6 +27,32 @@ let countsTimer: ReturnType<typeof setTimeout> | undefined
 let stopReplicaChanges: (() => void) | undefined
 let stopRefused: (() => void) | undefined
 
+/** A type to fetch from the server again; `again` when another change came during the fetch. */
+type TypeRefresh = { again: boolean; timer?: ReturnType<typeof setTimeout> }
+const typeRefreshes = new Map<Id, TypeRefresh>()
+
+/** Shows the stored type once no save of it from this page is under way (also this page's own saves). */
+function refreshType(id: Id) {
+  const pending = typeRefreshes.get(id)
+  if (pending) pending.again = true
+  else void fetchType(id, { again: false })
+}
+
+async function fetchType(id: Id, refresh: TypeRefresh) {
+  typeRefreshes.set(id, refresh)
+  // A copy fetched while this page saves the type, or once it sent or got back another save, may
+  // be older than the one shown: fetch it again later. Nothing is asked while a save is under way.
+  refresh.again = false
+  const mark = typeSaveMark(id)
+  const type = mark === undefined ? undefined : await api.type(id).catch(() => null)
+  if (typeRefreshes.get(id) !== refresh) return // disconnected
+  const current = type && typeSaveMark(id) === mark
+  if (current) replaceType(type)
+  // Gone, or the server can't be reached: the next change or load brings it.
+  if (type === null || (current && !refresh.again)) typeRefreshes.delete(id)
+  else refresh.timer = setTimeout(() => void fetchType(id, refresh), 300)
+}
+
 function dispatch(event: ChangeEvent) {
   if (event.kind === 'object') {
     const cached = cachedSummary(event.id)
@@ -34,12 +60,7 @@ function dispatch(event: ChangeEvent) {
     clearTimeout(countsTimer)
     countsTimer = setTimeout(() => void refreshCounts(), 500)
   } else if (event.kind === 'type') {
-    // Also this page's own saves. A copy fetched while one is under way, or once another went, may
-    // be older than the type shown: that save's answer and its own event bring the stored one.
-    const mark = typeSaveMark(event.id)
-    void api.type(event.id).then((type) => {
-      if (mark !== undefined && typeSaveMark(event.id) === mark) replaceType(type)
-    }, () => {})
+    refreshType(event.id)
   } else if (event.kind === 'space') {
     void refreshSpaces()
   }
@@ -77,6 +98,8 @@ export function disconnectEvents() {
   stopReplicaChanges = undefined
   stopRefused?.()
   stopRefused = undefined
+  for (const refresh of typeRefreshes.values()) clearTimeout(refresh.timer)
+  typeRefreshes.clear()
 }
 
 export function onChange(listener: (event: ChangeEvent) => void): () => void {

@@ -8,9 +8,8 @@ GitHub release page.
 
 ### Fixed
 
-- **A type made or changed shows on other open pages without a reload** when they don't keep a
-  local copy (no replica) or it was saved through the API: a new type, a renamed one, a new
-  property or view. A page that is saving a type keeps its own edit when such a change arrives.
+- **A type made or changed shows without a reload on pages that don't keep a local copy** (a second
+  tab, a private window): a new type, a renamed one, a new property or view.
 
 ## 0.15.0 (2026-12-03)
 

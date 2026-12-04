@@ -437,17 +437,17 @@ export interface InboxItem {
  * answered. The server tells this page of its own saves too (lib/events.ts), and the copy that
  * fetches can be older than the one shown by the time it comes.
  */
-const typeSaves = new Map<Id, { open: number; moves: number }>()
+const savesOfType = new Map<Id, { open: number; moves: number }>()
 
 /** The same until this page sends or gets back a save of the type; undefined while one is under way. */
 export function typeSaveMark(id: Id): number | undefined {
-  const saves = typeSaves.get(id)
+  const saves = savesOfType.get(id)
   return saves?.open ? undefined : (saves?.moves ?? 0)
 }
 
 async function saveType(type: ObjectType): Promise<ObjectType> {
-  const saves = typeSaves.get(type.id) ?? { open: 0, moves: 0 }
-  typeSaves.set(type.id, saves)
+  const saves = savesOfType.get(type.id) ?? { open: 0, moves: 0 }
+  savesOfType.set(type.id, saves)
   saves.open++
   saves.moves++
   try {
