@@ -6,6 +6,13 @@ GitHub release page.
 
 ## Unreleased
 
+### Fixed
+
+- **Going back to an older version no longer blanks what a newer one saved.** Saving a page or a
+  type there cleared the fields the older version doesn't know about (who or which agent made
+  it, whether it is a template, where its objects open), so they were gone after updating again.
+  Versions before this one still do.
+
 ## 0.15.0 (2026-12-03)
 
 ### Added

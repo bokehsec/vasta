@@ -535,10 +535,15 @@ export class Store {
   putType(type: ObjectType, clock?: FieldClock) {
     this.transaction(() => {
       const stamp = this.syncStamp('types', type.spaceId, this.syncRow('types', type.id), type, clock)
+      // An upsert, like putSpace: a column this version does not name (a later version's, after going back) keeps its value.
       this.db
         .prepare(
-          `INSERT OR REPLACE INTO types (id, space_id, system, name, plural_name, description, icon, color, properties, views, open_in, rules, created_at, updated_at, deleted_at, rev, clock)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          `INSERT INTO types (id, space_id, system, name, plural_name, description, icon, color, properties, views, open_in, rules, created_at, updated_at, deleted_at, rev, clock)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT (id) DO UPDATE SET space_id = excluded.space_id, system = excluded.system, name = excluded.name, plural_name = excluded.plural_name,
+             description = excluded.description, icon = excluded.icon, color = excluded.color, properties = excluded.properties, views = excluded.views,
+             open_in = excluded.open_in, rules = excluded.rules, created_at = excluded.created_at, updated_at = excluded.updated_at, deleted_at = excluded.deleted_at,
+             rev = excluded.rev, clock = excluded.clock`
         )
         .run(
           type.id, type.spaceId, type.system ?? null, type.name, type.pluralName, type.description ?? null,
@@ -740,13 +745,21 @@ export class Store {
     })
   }
 
+  // An upsert, like putType: a column this version does not name (a later version's, after going back) keeps its value.
   private writeObjectRow(object: ObjectRecord, stamp: { rev: number; clock: string }) {
     this.db
       .prepare(
-        `INSERT OR REPLACE INTO objects (id, space_id, type_id, title, description, icon, cover_url, color, parent_id, aliases, tag_ids,
+        `INSERT INTO objects (id, space_id, type_id, title, description, icon, cover_url, color, parent_id, aliases, tag_ids,
            collection_ids, props, content, date_start, date_end, date_res, date_rrule, date_tz, date_exceptions, query, media, template, created_at, updated_at, deleted_at,
            created_by, updated_by, created_via, updated_via, rev, clock)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (id) DO UPDATE SET space_id = excluded.space_id, type_id = excluded.type_id, title = excluded.title, description = excluded.description,
+           icon = excluded.icon, cover_url = excluded.cover_url, color = excluded.color, parent_id = excluded.parent_id, aliases = excluded.aliases,
+           tag_ids = excluded.tag_ids, collection_ids = excluded.collection_ids, props = excluded.props, content = excluded.content,
+           date_start = excluded.date_start, date_end = excluded.date_end, date_res = excluded.date_res, date_rrule = excluded.date_rrule, date_tz = excluded.date_tz,
+           date_exceptions = excluded.date_exceptions, query = excluded.query, media = excluded.media, template = excluded.template,
+           created_at = excluded.created_at, updated_at = excluded.updated_at, deleted_at = excluded.deleted_at, created_by = excluded.created_by,
+           updated_by = excluded.updated_by, created_via = excluded.created_via, updated_via = excluded.updated_via, rev = excluded.rev, clock = excluded.clock`
       )
       .run(
         object.id, object.spaceId, object.typeId, object.title, object.description ?? null, json(object.icon),

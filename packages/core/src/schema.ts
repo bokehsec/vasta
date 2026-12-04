@@ -275,8 +275,8 @@ CREATE INDEX IF NOT EXISTS sync_tombstones_rev ON sync_tombstones(space_id, rev)
 
 -- Rich text of an object as one Yjs document (one XmlFragment per rich-text field). objects.content
 -- is derived from it. \`rev\` is the object's rev when the two last matched: a row written by a
--- version without Yjs (a rollback) is converted again on open. No foreign key: objects are written
--- with INSERT OR REPLACE, which would cascade.
+-- version without Yjs (a rollback) is converted again on open. No foreign key: older versions write
+-- objects with INSERT OR REPLACE, which would cascade.
 CREATE TABLE IF NOT EXISTS object_docs (
   object_id TEXT PRIMARY KEY,
   ydoc      BLOB NOT NULL,

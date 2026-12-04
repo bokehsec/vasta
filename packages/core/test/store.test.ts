@@ -187,6 +187,42 @@ describe.each(backends)('shared store on %s', (_name, open) => {
     store.close()
   })
 
+  it('keeps the columns of a later version when it saves a row, and clears the ones it names', () => {
+    const store = setUp()
+    // A later version added a column to each table (as after going back to an older version).
+    store.db.exec('ALTER TABLE types ADD COLUMN later TEXT')
+    store.db.exec('ALTER TABLE objects ADD COLUMN later TEXT')
+    const column = (table: string, id: string, name: string) => store.db.prepare(`SELECT ${name} AS value FROM ${table} WHERE id = ?`).get(id)!.value
+
+    const task = store.getType(builtinTypeId('s', 'task'))!
+    store.putType({ ...task, description: 'Things to do', openIn: 'pane' })
+    store.db.prepare('UPDATE types SET later = ? WHERE id = ?').run('kept', task.id)
+    const typeRowid = column('types', task.id, 'rowid')
+    store.putType({ ...task, name: 'Chore', updatedAt: later })
+    expect(column('types', task.id, 'later')).toBe('kept')
+    expect(column('types', task.id, 'rowid')).toBe(typeRowid)
+    expect(store.getType(task.id)).toMatchObject({ name: 'Chore', updatedAt: later })
+    expect(store.getType(task.id)).not.toHaveProperty('description')
+    expect(store.getType(task.id)).not.toHaveProperty('openIn')
+
+    store.putObject(object('a', 'Apple pie', { description: 'Sweet', color: 'red', aliases: ['Pie'], content: { body: doc('Cinnamon') } }))
+    store.db.prepare('UPDATE objects SET later = ? WHERE id = ?').run('kept', 'a')
+    const objectRowid = column('objects', 'a', 'rowid')
+    const rev = column('objects', 'a', 'rev') as number
+    store.putObject(object('a', 'Apple tart', { content: { body: doc('Cinnamon') }, updatedAt: later }))
+    expect(column('objects', 'a', 'later')).toBe('kept')
+    expect(column('objects', 'a', 'rowid')).toBe(objectRowid)
+    const saved = store.getObject('a')!
+    expect(saved).toMatchObject({ title: 'Apple tart', aliases: [], updatedAt: later })
+    expect(saved).not.toHaveProperty('description')
+    expect(saved).not.toHaveProperty('color')
+    expect(column('objects', 'a', 'rev')).toBeGreaterThan(rev)
+    expect(store.search('s', 'tart').map((o) => o.id)).toEqual(['a'])
+    expect(store.search('s', 'cinnamon').map((o) => o.id)).toEqual(['a'])
+    expect(store.loadText('a')!.getXmlFragment('body').length).toBe(1)
+    store.close()
+  })
+
   it('runs queries that filter on a related object\'s field', () => {
     const store = setUp()
     const page = store.getType(builtinTypeId('s', 'page'))!
