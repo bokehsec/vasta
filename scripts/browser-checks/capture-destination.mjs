@@ -51,7 +51,7 @@ const expect = (ok, what) => {
 
 // [daily, inbox] → what each text must say.
 const cases = [
-  [false, false, 'Saved as a page in', ', in ', 'in '],
+  [false, false, 'Saved in', ', in ', 'in '],
   [false, true, 'Goes to the inbox of', ', in the inbox of', 'in the inbox of'],
   [true, false, 'Goes to today’s note in', ', in today’s note in', 'in today’s note in'],
   [true, true, 'Goes to today’s note in', ', in today’s note in', 'in today’s note in'],

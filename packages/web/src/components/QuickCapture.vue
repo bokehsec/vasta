@@ -1,9 +1,10 @@
 <script setup lang="ts">
-// Quick capture (the desktop app's global shortcut): a text goes into today's note of the user's
-// capture space (Settings › Account), or the open space when none is set, as a captured item, like
-// a Telegram message. Online the server takes it (links become
-// weblinks); offline the local replica does, and it syncs later. "/" and a type's name make an
-// object of that type instead ("/Book Dune author:x"), embedded in the note; "/" lists the types,
+// Quick capture (the desktop app's global shortcut): a text goes to the user's capture space
+// (Settings › Account), or the open space when none is set: as a captured item in today's note or
+// the inbox, like a Telegram message, or as a page (a link: a weblink) of its own, as Settings ›
+// Desktop app says (captureGoesTo). Online the server takes it (links become weblinks); offline
+// the local replica does, and it syncs later. "/" and a type's name make an object of that type
+// instead ("/Book Dune author:x"), embedded in the note when it goes there; "/" lists the types,
 // and a relation's or a select's `name:` lists its objects or options. "/food …" logs what was
 // eaten on today's note instead, offering the foods at the cursor. With Settings › Desktop app ›
 // "Ask a template's questions", a "/Type …" line whose template asks something shows its
@@ -33,7 +34,7 @@ const close = () => (ui.captureOpen = false)
 
 const space = computed(captureSpace)
 const channel = isDesktop ? 'desktop' : 'app'
-const hint = computed(() => t(({ daily: 'capture.defaultHint', inbox: 'capture.inboxHint', space: 'capture.pageHint' } as const)[captureGoesTo(channel)], { space: space.value?.name ?? '' }))
+const hint = computed(() => t(({ daily: 'capture.defaultHint', inbox: 'capture.inboxHint', space: 'capture.spaceHint' } as const)[captureGoesTo(channel)], { space: space.value?.name ?? '' }))
 
 onMounted(async () => {
   await nextTick()

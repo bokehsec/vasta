@@ -207,8 +207,9 @@ the item itself (`ClientStore.capture`, links stay links) and it syncs later. Bo
 `appendCapture` in core.
 
 **Ctrl+Enter** (on macOS too) saves and then opens what the capture made, in the capture space:
-the object of a `/Type …` line (the answer's `objects`, first the one made), else today's note
-(`openCapture` in `lib/actions.ts`). Enter only saves.
+the object of a `/Type …` line (the answer's `objects`, first the one made) or the page or weblink
+saved on its own, else today's note or the inbox's Captures page (`openCapture` in
+`lib/actions.ts`). Enter only saves.
 
 **A template's questions** (Settings › Desktop app › "Ask a template's questions in quick
 capture", off by default, kept per device): a `/Type …` line whose template asks something

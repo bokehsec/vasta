@@ -383,7 +383,7 @@ export const en = {
   'capture.questionsHint': 'Enter saves, Ctrl+Enter saves and opens it, Esc goes back to the text.',
   'capture.defaultHint': 'Goes to today’s note in {space}. Enter saves, Ctrl+Enter saves and opens it, Shift+Enter adds a line.',
   'capture.inboxHint': 'Goes to the inbox of {space}. Enter saves, Ctrl+Enter saves and opens it, Shift+Enter adds a line.',
-  'capture.pageHint': 'Saved as a page in {space}. Enter saves, Ctrl+Enter saves and opens it, Shift+Enter adds a line.',
+  'capture.spaceHint': 'Saved in {space}. Enter saves, Ctrl+Enter saves and opens it, Shift+Enter adds a line.',
   'capture.inTodayNote': ', in today’s note in {space}.',
   'capture.inInbox': ', in the inbox of {space}.',
   'capture.inSpace': ', in {space}.',

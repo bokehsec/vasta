@@ -125,7 +125,7 @@ export async function captureAsks(text: string): Promise<TemplateAsk[]> {
 
 /**
  * Where a capture goes: the desktop app's as Settings › Desktop app says (both off by default: a
- * "/Type …" line's object alone, other text a page of its own; the inbox alone: the day's
+ * "/Type …" line's object alone, a link a weblink, other text a page; the inbox alone: the day's
  * Captures page); every other channel's to today's note.
  */
 export const captureGoesTo = (channel: string): 'daily' | 'inbox' | 'space' => (channel !== 'desktop' || ui.captureDaily ? 'daily' : ui.captureInbox ? 'inbox' : 'space')

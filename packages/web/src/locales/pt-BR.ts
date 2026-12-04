@@ -383,7 +383,7 @@ export const ptBR: Messages = {
   'capture.questionsHint': 'Enter salva, Ctrl+Enter salva e abre, Esc volta para o texto.',
   'capture.defaultHint': 'Vai para a nota de hoje em {space}. Enter salva, Ctrl+Enter salva e abre, Shift+Enter quebra linha.',
   'capture.inboxHint': 'Vai para a caixa de entrada de {space}. Enter salva, Ctrl+Enter salva e abre, Shift+Enter quebra linha.',
-  'capture.pageHint': 'Salvo como página em {space}. Enter salva, Ctrl+Enter salva e abre, Shift+Enter quebra linha.',
+  'capture.spaceHint': 'Salvo em {space}. Enter salva, Ctrl+Enter salva e abre, Shift+Enter quebra linha.',
   'capture.inTodayNote': ', na nota de hoje em {space}.',
   'capture.inInbox': ', na caixa de entrada de {space}.',
   'capture.inSpace': ', em {space}.',

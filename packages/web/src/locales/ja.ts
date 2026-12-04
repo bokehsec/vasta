@@ -383,7 +383,7 @@ export const ja: Messages = {
   'capture.questionsHint': 'Enter で保存、Ctrl+Enter で保存して開く、Esc でテキストに戻ります。',
   'capture.defaultHint': '「{space}」の今日のノートに保存されます。Enter で保存、Ctrl+Enter で保存して開く、Shift+Enter で改行。',
   'capture.inboxHint': '「{space}」の受信箱に保存されます。Enter で保存、Ctrl+Enter で保存して開く、Shift+Enter で改行。',
-  'capture.pageHint': '「{space}」にページとして保存されます。Enter で保存、Ctrl+Enter で保存して開く、Shift+Enter で改行。',
+  'capture.spaceHint': '「{space}」に保存されます。Enter で保存、Ctrl+Enter で保存して開く、Shift+Enter で改行。',
   'capture.inTodayNote': '（「{space}」の今日のノート内）。',
   'capture.inInbox': '（「{space}」の受信箱内）。',
   'capture.inSpace': '（「{space}」内）。',

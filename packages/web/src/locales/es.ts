@@ -383,7 +383,7 @@ export const es: Messages = {
   'capture.questionsHint': 'Enter guarda, Ctrl+Enter guarda y lo abre, Esc vuelve al texto.',
   'capture.defaultHint': 'Va a la nota de hoy en {space}. Enter guarda, Ctrl+Enter guarda y lo abre, Shift+Enter añade una línea.',
   'capture.inboxHint': 'Va a la bandeja de entrada de {space}. Enter guarda, Ctrl+Enter guarda y lo abre, Shift+Enter añade una línea.',
-  'capture.pageHint': 'Se guarda como página en {space}. Enter guarda, Ctrl+Enter guarda y lo abre, Shift+Enter añade una línea.',
+  'capture.spaceHint': 'Se guarda en {space}. Enter guarda, Ctrl+Enter guarda y lo abre, Shift+Enter añade una línea.',
   'capture.inTodayNote': ', en la nota de hoy en {space}.',
   'capture.inInbox': ', en la bandeja de entrada de {space}.',
   'capture.inSpace': ', en {space}.',

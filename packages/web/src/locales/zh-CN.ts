@@ -383,7 +383,7 @@ export const zhCN: Messages = {
   'capture.questionsHint': '按 Enter 保存，Ctrl+Enter 保存并打开，Esc 返回编辑文本。',
   'capture.defaultHint': '将存入“{space}”的今日日记。Enter 保存，Ctrl+Enter 保存并打开，Shift+Enter 换行。',
   'capture.inboxHint': '将存入“{space}”的收件箱。Enter 保存，Ctrl+Enter 保存并打开，Shift+Enter 换行。',
-  'capture.pageHint': '将作为页面存入“{space}”。Enter 保存，Ctrl+Enter 保存并打开，Shift+Enter 换行。',
+  'capture.spaceHint': '将存入“{space}”。Enter 保存，Ctrl+Enter 保存并打开，Shift+Enter 换行。',
   'capture.inTodayNote': '，存入“{space}”的今日日记。',
   'capture.inInbox': '，存入“{space}”的收件箱。',
   'capture.inSpace': '，存入“{space}”。',
