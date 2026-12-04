@@ -2,10 +2,11 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { builtinTypeId, createBuiltinTypes, type ObjectRecord, type ObjectSummary } from '@vasta/core'
+import { builtinTypeId, createBuiltinTypes, type ObjectRecord, type ObjectSummary, type ObjectType } from '@vasta/core'
 import { NodeMediaStore } from '@vasta/core/media-node'
 import { NodeStore } from '@vasta/core/node'
 import { createApp } from '../src/app.ts'
+import { ChangeFeed } from '../src/events.ts'
 import { asUser } from './helpers.ts'
 
 const at = '2026-01-01T00:00:00.000Z'
@@ -151,6 +152,42 @@ describe('server API', () => {
     expect(space.types.map((t) => t.id)).not.toContain(type.id)
     expect(space.space.sidebar[0]!.items).toEqual([`${builtinTypeId('s', 'task')}?view=today`])
     expect(store.counts().objects).toBe(0)
+  })
+
+  it('tells the open pages of the space\'s members when a type is made or saved', async () => {
+    const store = new NodeStore(':memory:')
+    for (const id of ['s', 'other']) {
+      store.putSpace({ id, name: id, sidebar: [], createdAt: at })
+      for (const type of createBuiltinTypes(id, at)) store.putType(type)
+    }
+    const media = new NodeMediaStore(mkdtempSync(path.join(tmpdir(), 'vasta-server-')))
+    const feed = new ChangeFeed()
+    const app = createApp({ store, media, feed, now: () => at })
+    const member = asUser(app, store, { spaces: ['s'] })
+    const outsider = asUser(app, store, { spaces: ['other'] })
+    const streams = [member, outsider].map((user) => user.request('/api/events'))
+    const [memberStream, outsiderStream] = await Promise.all(streams.map(async (response) => (await response).body!.getReader()))
+    const read = async (reader: ReadableStreamDefaultReader<Uint8Array>, until: string) => {
+      let text = ''
+      while (!text.includes(until)) text += new TextDecoder().decode((await reader.read()).value)
+      return text
+    }
+
+    const made = (await (await member.request('/api/types', json({ spaceId: 's', name: 'Book' }))).json()) as ObjectType
+    await member.request(`/api/types/${made.id}`, { ...json({ ...made, name: 'Novel' }), method: 'PUT' })
+    const task = store.getType(builtinTypeId('s', 'task'))!
+    await member.request(`/api/types/${task.id}`, { ...json({ ...task, name: 'Chore' }), method: 'PUT' })
+    feed.emit({ kind: 'space', id: 's', spaceId: 's' })
+    const events = (await read(memberStream!, '"kind":"space"')).split('\n').filter((line) => line.startsWith('data: ')).map((line) => JSON.parse(line.slice(6)))
+    expect(events.filter((event) => event.kind === 'type')).toEqual([
+      { kind: 'type', id: made.id, spaceId: 's' },
+      { kind: 'type', id: made.id, spaceId: 's' },
+      { kind: 'type', id: task.id, spaceId: 's' },
+    ])
+    // Someone outside the space hears nothing of it.
+    feed.emit({ kind: 'space', id: 'other', spaceId: 'other' })
+    expect(await read(outsiderStream!, '"other"')).not.toContain('"s"')
+    await Promise.all([memberStream!.cancel(), outsiderStream!.cancel()])
   })
 
   it('turns food tracking on, changes the meals, and logs and deletes food', async () => {

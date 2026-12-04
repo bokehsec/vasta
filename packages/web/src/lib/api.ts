@@ -432,6 +432,32 @@ export interface InboxItem {
   objectIds: Id[]
 }
 
+/**
+ * This page's saves of each type: how many are under way, and a count moved by each one sent or
+ * answered. The server tells this page of its own saves too (lib/events.ts), and the copy that
+ * fetches can be older than the one shown by the time it comes.
+ */
+const typeSaves = new Map<Id, { open: number; moves: number }>()
+
+/** The same until this page sends or gets back a save of the type; undefined while one is under way. */
+export function typeSaveMark(id: Id): number | undefined {
+  const saves = typeSaves.get(id)
+  return saves?.open ? undefined : (saves?.moves ?? 0)
+}
+
+async function saveType(type: ObjectType): Promise<ObjectType> {
+  const saves = typeSaves.get(type.id) ?? { open: 0, moves: 0 }
+  typeSaves.set(type.id, saves)
+  saves.open++
+  saves.moves++
+  try {
+    return await request<ObjectType>('PUT', `/api/types/${type.id}`, type)
+  } finally {
+    saves.open--
+    saves.moves++
+  }
+}
+
 const http = {
   spaces: () => request<Space[]>('GET', '/api/spaces'),
   space: (id: Id) => request<SpaceBundle>('GET', `/api/spaces/${id}`),
@@ -494,7 +520,7 @@ const http = {
   deleteObjectForever: (id: Id) => request<void>('DELETE', `/api/objects/${id}?forever=1`),
   type: (id: Id) => request<ObjectType>('GET', `/api/types/${id}`),
   createType: (data: { spaceId: Id; name: string; pluralName?: string; icon?: Icon }) => request<ObjectType>('POST', '/api/types', data),
-  saveType: (type: ObjectType) => request<ObjectType>('PUT', `/api/types/${type.id}`, type),
+  saveType,
   /** To the trash, with its objects. */
   deleteType: (id: Id) => request<void>('DELETE', `/api/types/${id}`),
   /** Out of the trash, with the objects deleted together with it. */

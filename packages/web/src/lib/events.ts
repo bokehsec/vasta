@@ -4,7 +4,7 @@
 // device). Keeps the summary cache and type counts fresh; pages subscribe for their object. A
 // change the server refused is told once in a toast (Settings › This device lists them).
 import type { Id, IsoDateTime } from '@vasta/core'
-import { api } from './api.ts'
+import { api, typeSaveMark } from './api.ts'
 import { router } from '../router.ts'
 import { notifyDesktop, type DesktopNotification } from './platform.ts'
 import { onReplicaChanges, onReplicaRefused, pokeReplica, useReplica } from './replica.ts'
@@ -34,7 +34,12 @@ function dispatch(event: ChangeEvent) {
     clearTimeout(countsTimer)
     countsTimer = setTimeout(() => void refreshCounts(), 500)
   } else if (event.kind === 'type') {
-    void api.type(event.id).then(replaceType, () => {})
+    // Also this page's own saves. A copy fetched while one is under way, or once another went, may
+    // be older than the type shown: that save's answer and its own event bring the stored one.
+    const mark = typeSaveMark(event.id)
+    void api.type(event.id).then((type) => {
+      if (mark !== undefined && typeSaveMark(event.id) === mark) replaceType(type)
+    }, () => {})
   } else if (event.kind === 'space') {
     void refreshSpaces()
   }
