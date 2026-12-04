@@ -382,13 +382,18 @@ export const es: Messages = {
   'capture.suggestions': 'Sugerencias',
   'capture.questionsHint': 'Enter guarda, Ctrl+Enter guarda y lo abre, Esc vuelve al texto.',
   'capture.defaultHint': 'Va a la nota de hoy en {space}. Enter guarda, Ctrl+Enter guarda y lo abre, Shift+Enter añade una línea.',
+  'capture.inboxHint': 'Va a la bandeja de entrada de {space}. Enter guarda, Ctrl+Enter guarda y lo abre, Shift+Enter añade una línea.',
+  'capture.pageHint': 'Se guarda como página en {space}. Enter guarda, Ctrl+Enter guarda y lo abre, Shift+Enter añade una línea.',
   'capture.inTodayNote': ', en la nota de hoy en {space}.',
+  'capture.inInbox': ', en la bandeja de entrada de {space}.',
+  'capture.inSpace': ', en {space}.',
   'capture.ctrlEnterHint': 'Ctrl+Enter guarda y lo abre.',
   'capture.cannotReadTitle': 'No se puede leer {errors}; se queda en el título.',
   'capture.savedDefault': 'Captura guardada',
   'capture.savedIn': '{summary} en {destination}.',
   'capture.savedInUnread': '{summary} en {destination}. No se pudo leer {errors}.',
   'capture.todayNoteIn': 'la nota de hoy en {space}',
+  'capture.inboxIn': 'la bandeja de entrada de {space}',
   'capture.noSpace': 'No hay ningún espacio donde capturar.',
 
   // Pickers -------------------------------------------------------------------

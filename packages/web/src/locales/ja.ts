@@ -382,13 +382,18 @@ export const ja: Messages = {
   'capture.suggestions': '候補',
   'capture.questionsHint': 'Enter で保存、Ctrl+Enter で保存して開く、Esc でテキストに戻ります。',
   'capture.defaultHint': '「{space}」の今日のノートに保存されます。Enter で保存、Ctrl+Enter で保存して開く、Shift+Enter で改行。',
+  'capture.inboxHint': '「{space}」の受信箱に保存されます。Enter で保存、Ctrl+Enter で保存して開く、Shift+Enter で改行。',
+  'capture.pageHint': '「{space}」にページとして保存されます。Enter で保存、Ctrl+Enter で保存して開く、Shift+Enter で改行。',
   'capture.inTodayNote': '（「{space}」の今日のノート内）。',
+  'capture.inInbox': '（「{space}」の受信箱内）。',
+  'capture.inSpace': '（「{space}」内）。',
   'capture.ctrlEnterHint': 'Ctrl+Enter で保存して開きます。',
   'capture.cannotReadTitle': '{errors} を読み取れないため、タイトルに残します。',
   'capture.savedDefault': 'キャプチャを保存しました',
   'capture.savedIn': '{destination}に{summary}を保存しました。',
   'capture.savedInUnread': '{destination}に{summary}を保存しました。{errors} は読み取れませんでした。',
   'capture.todayNoteIn': '「{space}」の今日のノート',
+  'capture.inboxIn': '「{space}」の受信箱',
   'capture.noSpace': 'キャプチャ先のスペースがありません。',
 
   // Pickers -------------------------------------------------------------------

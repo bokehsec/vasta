@@ -123,6 +123,17 @@ export async function captureAsks(text: string): Promise<TemplateAsk[]> {
   return lineAsks(list, typed.type, line, !!previewLine(typed.type, line, dayKey(), [], undefined, list).title)
 }
 
+/**
+ * Where a capture goes: the desktop app's as Settings › Desktop app says (both off by default: a
+ * "/Type …" line's object alone, other text a page of its own; the inbox alone: the day's
+ * Captures page); every other channel's to today's note.
+ */
+export const captureGoesTo = (channel: string): 'daily' | 'inbox' | 'space' => (channel !== 'desktop' || ui.captureDaily ? 'daily' : ui.captureInbox ? 'inbox' : 'space')
+
+/** The end of a "/Type …" line's preview: ", in today's note in Space." or wherever else it goes. */
+export const capturePlace = (channel: string, space: string) =>
+  t(({ daily: 'capture.inTodayNote', inbox: 'capture.inInbox', space: 'capture.inSpace' } as const)[captureGoesTo(channel)], { space })
+
 /** `answers`: to the questions of the template a "/Type …" line starts from (captureAsks). */
 export async function captureText(text: string, channel: string, answers?: Record<string, string>): Promise<{ space: Space; answer: CaptureAnswer; food?: FoodLineAnswer; made?: Id }> {
   const space = captureSpace()

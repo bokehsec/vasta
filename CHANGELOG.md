@@ -6,6 +6,14 @@ GitHub release page.
 
 ## Unreleased
 
+### Fixed
+
+- **Quick capture says where a capture goes.** With Settings › Desktop app › "Add quick captures
+  to the daily note" off (the default), the capture box, a `/Type …` line's preview and the capture
+  panel still said "in today's note". They now name the inbox when only "Show quick captures in the
+  inbox" is on, and otherwise only the space (plain text is saved as a page there); the notice
+  after saving names the inbox too.
+
 ## 0.15.0 (2026-12-03)
 
 ### Added

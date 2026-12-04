@@ -7,9 +7,10 @@
 import { computed, ref } from 'vue'
 import { foodCommand, type ObjectSummary } from '@vasta/core'
 import { router } from '../router.ts'
-import { captureAsks, captureSpace, captureText, completionSource, dayKey, openCapture, openToday, typesOf } from './actions.ts'
+import { captureAsks, capturePlace, captureSpace, captureText, completionSource, dayKey, openCapture, openToday, typesOf } from './actions.ts'
 import { authApi } from './api.ts'
 import { openHome } from './home.ts'
+import { t, typeName } from './i18n.ts'
 import { foodSourcesOf, previewFoodLine } from './nutrition.ts'
 import { meId, people } from './people.ts'
 import { ui, workspace } from './state.ts'
@@ -250,9 +251,9 @@ async function suggestForPanel(request: { text: string; cursor: number; seq: num
     problem = line.problem ?? null
   } else if (typed) {
     const line = previewLine(typed.type, typed.rest, dayKey(), space.id === workspace.space?.id ? people.list : [], meId())
-    preview = `New ${typed.type.name}${line.title ? ` “${line.title}”` : ''}${line.parts.length ? ` · ${line.parts.join(', ')}` : ''}, in today’s note in ${space.name}.`
-    if (line.errors.length) problem = `Cannot read ${line.errors.join('; ')}; it stays in the title.`
-    else if (!line.parts.length && line.properties.length) preview += ` name:value sets ${line.properties.join(', ')}.`
+    preview = `${t('nav.newOfType', { type: typeName(typed.type) })}${line.title ? ` “${line.title}”` : ''}${line.parts.length ? ` · ${line.parts.join(', ')}` : ''}${capturePlace('desktop', space.name)}`
+    if (line.errors.length) problem = t('capture.cannotReadTitle', { errors: line.errors.join('; ') })
+    else if (!line.parts.length && line.properties.length) preview += ` ${t('palette.nameValueSets', { properties: line.properties.join(', ') })}.`
   }
   const answer = {
     seq: request.seq,

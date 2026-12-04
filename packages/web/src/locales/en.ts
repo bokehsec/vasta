@@ -382,13 +382,18 @@ export const en = {
   'capture.suggestions': 'Suggestions',
   'capture.questionsHint': 'Enter saves, Ctrl+Enter saves and opens it, Esc goes back to the text.',
   'capture.defaultHint': 'Goes to today’s note in {space}. Enter saves, Ctrl+Enter saves and opens it, Shift+Enter adds a line.',
+  'capture.inboxHint': 'Goes to the inbox of {space}. Enter saves, Ctrl+Enter saves and opens it, Shift+Enter adds a line.',
+  'capture.pageHint': 'Saved as a page in {space}. Enter saves, Ctrl+Enter saves and opens it, Shift+Enter adds a line.',
   'capture.inTodayNote': ', in today’s note in {space}.',
+  'capture.inInbox': ', in the inbox of {space}.',
+  'capture.inSpace': ', in {space}.',
   'capture.ctrlEnterHint': 'Ctrl+Enter saves and opens it.',
   'capture.cannotReadTitle': 'Cannot read {errors}; it stays in the title.',
   'capture.savedDefault': 'Capture saved',
   'capture.savedIn': '{summary} in {destination}.',
   'capture.savedInUnread': '{summary} in {destination}. Could not read {errors}.',
   'capture.todayNoteIn': 'today’s note in {space}',
+  'capture.inboxIn': 'the inbox of {space}',
   'capture.noSpace': 'There is no space to capture into.',
 
   // Pickers -------------------------------------------------------------------

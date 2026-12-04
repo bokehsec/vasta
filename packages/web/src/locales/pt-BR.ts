@@ -382,13 +382,18 @@ export const ptBR: Messages = {
   'capture.suggestions': 'Sugestões',
   'capture.questionsHint': 'Enter salva, Ctrl+Enter salva e abre, Esc volta para o texto.',
   'capture.defaultHint': 'Vai para a nota de hoje em {space}. Enter salva, Ctrl+Enter salva e abre, Shift+Enter quebra linha.',
+  'capture.inboxHint': 'Vai para a caixa de entrada de {space}. Enter salva, Ctrl+Enter salva e abre, Shift+Enter quebra linha.',
+  'capture.pageHint': 'Salvo como página em {space}. Enter salva, Ctrl+Enter salva e abre, Shift+Enter quebra linha.',
   'capture.inTodayNote': ', na nota de hoje em {space}.',
+  'capture.inInbox': ', na caixa de entrada de {space}.',
+  'capture.inSpace': ', em {space}.',
   'capture.ctrlEnterHint': 'Ctrl+Enter salva e abre.',
   'capture.cannotReadTitle': 'Não foi possível ler {errors}; fica no título.',
   'capture.savedDefault': 'Captura salva',
   'capture.savedIn': '{summary} em {destination}.',
   'capture.savedInUnread': '{summary} em {destination}. Não foi possível ler {errors}.',
   'capture.todayNoteIn': 'nota de hoje em {space}',
+  'capture.inboxIn': 'caixa de entrada de {space}',
   'capture.noSpace': 'Não há nenhum espaço para capturar.',
 
   // Pickers -------------------------------------------------------------------

@@ -10,7 +10,7 @@
 // questions before it saves (Esc goes back to the text).
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { foodCommand, type ObjectSummary, type ObjectType, type TemplateAsk } from '@vasta/core'
-import { captureAsks, captureSpace, captureText, completionSource, dayKey, openCapture, typesOf } from '../lib/actions.ts'
+import { captureAsks, captureGoesTo, capturePlace, captureSpace, captureText, completionSource, dayKey, openCapture, typesOf } from '../lib/actions.ts'
 import { t, typeName } from '../lib/i18n.ts'
 import { foodSourcesOf, previewFoodLine } from '../lib/nutrition.ts'
 import { isDesktop } from '../lib/platform.ts'
@@ -32,6 +32,8 @@ const cursor = ref(0)
 const close = () => (ui.captureOpen = false)
 
 const space = computed(captureSpace)
+const channel = isDesktop ? 'desktop' : 'app'
+const hint = computed(() => t(({ daily: 'capture.defaultHint', inbox: 'capture.inboxHint', space: 'capture.pageHint' } as const)[captureGoesTo(channel)], { space: space.value?.name ?? '' }))
 
 onMounted(async () => {
   await nextTick()
@@ -93,7 +95,7 @@ async function save(open = false) {
       const pending = await captureAsks(text.value).catch(() => [])
       if (pending.length) return void (await ask(pending))
     }
-    const { space: saved, answer, food, made } = await captureText(text.value, isDesktop ? 'desktop' : 'app', asks.value ? { ...answers } : undefined)
+    const { space: saved, answer, food, made } = await captureText(text.value, channel, asks.value ? { ...answers } : undefined)
     if (open) {
       close()
       await openCapture(saved, answer, made)
@@ -104,7 +106,7 @@ async function save(open = false) {
       close()
       return
     }
-    const destination = answer.dailyNoteId ? t('capture.todayNoteIn', { space: saved.name }) : saved.name
+    const destination = answer.dailyNoteId ? t('capture.todayNoteIn', { space: saved.name }) : answer.sourceId ? t('capture.inboxIn', { space: saved.name }) : saved.name
     const summary = answer.summary || t('capture.savedDefault')
     notice.value = {
       message: answer.unreadable?.length
@@ -232,13 +234,13 @@ function onKey(event: KeyboardEvent) {
         <template v-if="preview.title"> “{{ preview.title }}”</template>
         <template v-if="preview.template"> · {{ t('palette.fromTemplate', { template: preview.template }) }}</template>
         <template v-if="preview.parts.length"> · {{ preview.parts.join(', ') }}</template>
-        <span>{{ t('capture.inTodayNote', { space: space?.name ?? '' }) }}</span>
+        <span>{{ capturePlace(channel, space?.name ?? '') }}</span>
         <span> {{ t('capture.ctrlEnterHint') }}</span>
       </p>
       <p v-if="preview.errors.length" class="text-amber-700 dark:text-amber-400">{{ t('capture.cannotReadTitle', { errors: preview.errors.join('; ') }) }}</p>
       <p v-else-if="!preview.parts.length && preview.properties.length">{{ t('palette.nameValueSets', { properties: preview.properties.join(', ') }) }}.</p>
     </div>
-    <p v-else class="mt-2 text-xs text-ink-faint">{{ t('capture.defaultHint', { space: space?.name ?? '' }) }}</p>
+    <p v-else class="mt-2 text-xs text-ink-faint">{{ hint }}</p>
     <template #footer>
       <button v-if="asks" class="rounded-lg px-3 py-1.5 text-sm hover:bg-hover" @click="backToText">{{ t('common.back') }}</button>
       <button class="ml-auto rounded-lg px-3 py-1.5 text-sm hover:bg-hover" @click="close">{{ t('common.cancel') }}</button>

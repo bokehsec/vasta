@@ -198,7 +198,9 @@ Telegram needs none of this.
 
 The desktop app's global shortcut (⌘⇧Space) opens a quick capture dialog in the web app
 (`components/QuickCapture.vue`, [desktop.md](desktop.md)), or the floating panel from other apps.
-The text goes to today's note of the capture space as a captured item with the channel `desktop`.
+The text goes to the capture space with the channel `desktop`, where Settings › Desktop app says
+([Desktop quick-capture destinations](#desktop-quick-capture-destinations)); the dialog's hint, a
+`/Type …` line's preview, the panel's preview and the notice after saving name the place.
 Online it is `POST /api/spaces/:id/captures` (`{ text, channel }`, with the session cookie), which
 runs the same note capture as the API (links become weblinks). Offline the local replica appends
 the item itself (`ClientStore.capture`, links stay links) and it syncs later. Both use
