@@ -81,7 +81,7 @@ describe('accounts', () => {
     expect((await b.login('arie', 'nope nope')).status).toBe(401)
     const login = await b.login('ARIE', PASSWORD)
     expect(login.status).toBe(200)
-    expect(login.headers.get('set-cookie')).toMatch(/vasta_session=.+; .*HttpOnly.*SameSite=Lax/)
+    expect(login.headers.get('set-cookie')).toMatch(/vasta_session_http=.+; .*HttpOnly.*SameSite=Lax/)
     expect(((await (await b.request('/api/auth/me')).json()) as User).username).toBe('arie')
     expect(((await (await b.request('/api/spaces')).json()) as Space[]).map((s) => s.id)).toEqual(['old'])
 
@@ -95,6 +95,34 @@ describe('accounts', () => {
     expect((await b.request('/api/auth/logout', { method: 'POST' })).status).toBe(204)
     expect(b.cookie()).toBe('')
     expect((await b.request('/api/spaces')).status).toBe(401)
+  })
+
+  it('keeps http and https logins apart, so a Secure https cookie cannot block an http login', async () => {
+    const { app, accounts } = setup()
+    await accounts.createUser({ username: 'arie', password: PASSWORD })
+    const login = (headers: Record<string, string> = {}) =>
+      app.request('/api/auth/login', { method: 'POST', headers: { ...APP, ...headers }, body: JSON.stringify({ username: 'arie', password: PASSWORD }) })
+    const me = (cookie: string, headers: Record<string, string> = {}) => app.request('/api/auth/me', { headers: { ...APP, ...headers, cookie } })
+
+    // Behind an https proxy: the usual name, Secure.
+    const https = (await login({ 'x-forwarded-proto': 'https' })).headers.get('set-cookie')!
+    expect(https).toMatch(/^vasta_session=.+; .*Secure/)
+    // Over plain http: its own name, not Secure, so the browser stores it beside the Secure one.
+    const http = (await login()).headers.get('set-cookie')!
+    expect(http).toMatch(/^vasta_session_http=/)
+    expect(http).not.toMatch(/Secure/)
+
+    // Each scheme reads its own cookie; the browser never sends the Secure one over http anyway.
+    expect((await me(http.split(';')[0]!)).status).toBe(200)
+    expect((await me(https.split(';')[0]!, { 'x-forwarded-proto': 'https' })).status).toBe(200)
+    expect((await me(http.split(';')[0]!, { 'x-forwarded-proto': 'https' })).status).toBe(401)
+    // A plain vasta_session from an http login before the split still works over http.
+    expect((await me(`vasta_session=${http.split(';')[0]!.split('=')[1]}`)).status).toBe(200)
+
+    // Logging out over http drops the http cookie.
+    const out = await app.request('/api/auth/logout', { method: 'POST', headers: { ...APP, cookie: http.split(';')[0]! } })
+    expect(out.headers.getSetCookie().some((c) => /^vasta_session_http=;/.test(c))).toBe(true)
+    expect((await me(http.split(';')[0]!)).status).toBe(401)
   })
 
   it('creates the first account from the web app with the setup code, and only the first', async () => {

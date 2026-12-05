@@ -400,6 +400,10 @@ GitHub release page.
 
 ### Fixed
 
+- **Signing in on a server's plain http address works again after using its https address.** When
+  a server is reached both through an https proxy and on its own http port, a browser that had
+  signed in over https kept bouncing an http sign-in back to the login screen. The two now keep
+  separate sign-ins, so each address stays logged in.
 - **Review tasks: scheduling a new task settles it.** Defer… on a new (Inbox) task used to save the
   day and leave the task in Inbox, still waiting in the review. It now moves to Scheduled (or your
   first open status when there is none) and the review goes on to the next task. Tasks that already

@@ -120,6 +120,14 @@ export interface AppOptions {
 type Env = { Variables: { auth: Auth } }
 
 const SESSION_COOKIE = 'vasta_session'
+/**
+ * The session cookie over plain http. Browsers keep a server's https login as a Secure cookie and
+ * then refuse a plain-http login under the same name for that host (cookies ignore the port), so a
+ * server reached both ways (an https proxy and its http port) would bounce the http login back to
+ * the login screen. Over http the session gets its own name; a plain `vasta_session` from before is
+ * still read there.
+ */
+const HTTP_SESSION_COOKIE = 'vasta_session_http'
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
 /**
  * Requests from the web app carry this header. Browsers only add custom headers to cross-site
@@ -131,6 +139,13 @@ const CLIENT_VALUE = 'vasta'
 
 const isHttps = (c: Context) => new URL(c.req.url).protocol === 'https:' || c.req.header('x-forwarded-proto')?.split(',')[0]?.trim() === 'https'
 const fromApp = (c: Context) => c.req.header(CLIENT_HEADER) === CLIENT_VALUE
+/** The session cookie the request carries, under the name for its scheme. */
+const sessionSecret = (c: Context) => (isHttps(c) ? getCookie(c, SESSION_COOKIE) : (getCookie(c, HTTP_SESSION_COOKIE) ?? getCookie(c, SESSION_COOKIE)))
+/** Logs the browser out: drops the session cookie under every name it may have. */
+const dropSessionCookie = (c: Context) => {
+  deleteCookie(c, SESSION_COOKIE, { path: '/' })
+  if (!isHttps(c) && getCookie(c, HTTP_SESSION_COOKIE) !== undefined) deleteCookie(c, HTTP_SESSION_COOKIE, { path: '/' })
+}
 
 /** Largest file accepted by uploads and file captures. */
 export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024
@@ -195,13 +210,13 @@ export function createApp({ store, media, now = () => new Date().toISOString(), 
 
   // Authentication -------------------------------------------------------------
   const setSessionCookie = (c: Context, secret: string, expiresAt: string) =>
-    setCookie(c, SESSION_COOKIE, secret, { path: '/', httpOnly: true, sameSite: 'Lax', secure: isHttps(c), expires: new Date(expiresAt) })
+    setCookie(c, isHttps(c) ? SESSION_COOKIE : HTTP_SESSION_COOKIE, secret, { path: '/', httpOnly: true, sameSite: 'Lax', secure: isHttps(c), expires: new Date(expiresAt) })
 
   /** Who sent the request: a bearer token, else the session cookie. */
   const identify = (c: Context): Auth | undefined => {
     const header = c.req.header('authorization') ?? ''
     if (header.startsWith('Bearer ')) return users.bearer(header.slice(7).trim())
-    const secret = getCookie(c, SESSION_COOKIE)
+    const secret = sessionSecret(c)
     const session = secret ? users.session(secret) : undefined
     if (secret && session?.renewedUntil) setSessionCookie(c, secret, session.renewedUntil)
     return session
@@ -338,9 +353,9 @@ export function createApp({ store, media, now = () => new Date().toISOString(), 
   })
 
   authApi.post('/logout', (c) => {
-    const secret = getCookie(c, SESSION_COOKIE)
+    const secret = sessionSecret(c)
     if (secret) users.endSession(secret)
-    deleteCookie(c, SESSION_COOKIE, { path: '/' })
+    dropSessionCookie(c)
     return c.body(null, 204)
   })
 
@@ -661,7 +676,7 @@ export function createApp({ store, media, now = () => new Date().toISOString(), 
     const auth = c.get('auth')
     const current = users.listSessions(auth.user.id, auth.sessionId).find((s) => s.current)
     if (!users.revokeSession(auth.user.id, c.req.param('id'))) return c.json({ error: 'not found' }, 404)
-    if (current?.id === c.req.param('id')) deleteCookie(c, SESSION_COOKIE, { path: '/' })
+    if (current?.id === c.req.param('id')) dropSessionCookie(c)
     return c.body(null, 204)
   })
 

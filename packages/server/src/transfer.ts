@@ -197,7 +197,7 @@ export class Migration {
       noSpace: true,
     }
     const response = await this.call(target.setupCode ? 'api/auth/setup' : 'api/auth/join', { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json' } })
-    const cookie = response.headers.getSetCookie().map((c) => c.split(';')[0]!).find((c) => c.startsWith('vasta_session='))
+    const cookie = response.headers.getSetCookie().map((c) => c.split(';')[0]!).find((c) => /^vasta_session(_http)?=/.test(c))
     if (!cookie) throw new ImportError('the server made the account but did not log in')
     const user = (await response.json()) as { id: Id }
     return { server: target.server.href, cookie, userId: user.id }
