@@ -26,10 +26,12 @@ first** — no issue, PR, comment, reaction or roadmap item on `ariedotme/vasta`
 - **`setup/`** (gitignored) holds a checkout's own deploy files and scripts: compose files, deploy
   and release scripts, notes about one particular server. Nothing in the tracked tree may depend
   on it.
-- **Deploying**: once work is done (checked, committed, pushed), deploy it to our live install on
-  dockbuntu without asking (Rob, 2026-11-19). Check what's live first, snapshot the database, keep
-  a rollback; ask first only for something beyond a normal app update. Steps and rollback notes:
-  AI Docs (`dockbuntu` › Vasta current deployment, `Vasta Contributions — Overview`).
+- **Deploying**: once work is done (checked, committed, pushed), deploy it to our live install
+  without asking (Rob, 2026-11-19). Since 2026-12-06 it runs in OrbStack on MacBook-Pro16
+  (`~/lab/vasta`, `docker --context orbstack`), no longer on dockbuntu. Check what's live first,
+  snapshot the database, keep a rollback; ask first only for something beyond a normal app update.
+  Steps and rollback notes: AI Docs (`Vasta evaluation` › the 2026-12-06 section,
+  `Vasta Contributions — Overview`).
 - **`CHANGELOG.md`**: add what a change means for the people using Vasta under `## Unreleased`
   (Added, Changed, Fixed) in the same commit.
 - **Differences from upstream are tracked** on the AI Docs page `Vasta — our differences from
