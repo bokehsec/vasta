@@ -27,10 +27,12 @@ first** — no issue, PR, comment, reaction or roadmap item on `ariedotme/vasta`
   and release scripts, notes about one particular server. Nothing in the tracked tree may depend
   on it.
 - **Deploying**: once work is done (checked, committed, pushed), deploy it to our live install
-  without asking (Rob, 2026-11-19). Since 2026-12-06 it runs in OrbStack on MacBook-Pro16
-  (`~/lab/vasta`, `docker --context orbstack`), no longer on dockbuntu. Check what's live first,
+  without asking (Rob, 2026-11-19). Since 2026-12-08 it runs in pve10 LXC 132 (`ssh root@10.0.1.32`,
+  stack `/opt/vasta`); the OrbStack copy on MacBook-Pro16 (`~/lab/vasta`) is a stopped fallback.
+  Build on the Mac (`docker --context orbstack build -t vasta-local:<version>-<sha> .`), then
+  `docker --context orbstack save <image> | ssh root@10.0.1.32 docker load`. Check what's live first,
   snapshot the database, keep a rollback; ask first only for something beyond a normal app update.
-  Steps and rollback notes: AI Docs (`Vasta evaluation` › the 2026-12-06 section,
+  Steps and rollback notes: `/opt/vasta/RUNBOOK.md` in the LXC, AI Docs (`Vasta evaluation`,
   `Vasta Contributions — Overview`).
 - **`CHANGELOG.md`**: add what a change means for the people using Vasta under `## Unreleased`
   (Added, Changed, Fixed) in the same commit.
