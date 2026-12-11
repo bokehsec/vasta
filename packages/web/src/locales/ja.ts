@@ -1827,6 +1827,8 @@ export const ja: Messages = {
   'settings.sso.rowConnected': '{name} · 接続済み',
   'settings.sso.rowNotConnected': '{name} · 未接続',
   'settings.sso.connect': '{name} を接続',
+  'settings.sso.password': '本人確認のため、Vasta のパスワードを入力してください',
+  'settings.sso.continue': '{name} へ進む',
   'settings.sso.disconnect': '接続を解除',
   'settings.sso.disconnectTitle': '{name} の接続を解除しますか？',
   'settings.sso.disconnectMessage': '{name} を再接続するまで、パスワードでログインします。',

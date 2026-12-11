@@ -143,7 +143,8 @@ warning and starts without the button; password login is never affected.
 
 **Everyone connects their own account.** Signing in with the provider never makes an account and
 never matches one by username, email or name. Each person signs in with their password, opens
-**Settings › Single Sign-On** and chooses **Connect …**; they sign in at the provider, and from then
+**Settings › Single Sign-On** and chooses **Connect …**, gives their password once more (being signed in is not enough to add a way
+in); they sign in at the provider, and from then
 on the button signs them in. **Disconnect** there removes the connection; the password keeps working
 throughout. Someone the provider knows who has not connected an account is sent back to the login
 screen with a message and gets no session.

@@ -1827,6 +1827,8 @@ export const en = {
   'settings.sso.rowConnected': '{name} · Connected',
   'settings.sso.rowNotConnected': '{name} · Not connected',
   'settings.sso.connect': 'Connect {name}',
+  'settings.sso.password': 'Your Vasta password, to confirm it is you',
+  'settings.sso.continue': 'Continue to {name}',
   'settings.sso.disconnect': 'Disconnect',
   'settings.sso.disconnectTitle': 'Disconnect {name}?',
   'settings.sso.disconnectMessage': 'You will sign in with your password until you connect {name} again.',

@@ -1827,6 +1827,8 @@ export const ptBR: Messages = {
   'settings.sso.rowConnected': '{name} · Conectada',
   'settings.sso.rowNotConnected': '{name} · Não conectada',
   'settings.sso.connect': 'Conectar {name}',
+  'settings.sso.password': 'Sua senha do Vasta, para confirmar que é você',
+  'settings.sso.continue': 'Continuar para {name}',
   'settings.sso.disconnect': 'Desconectar',
   'settings.sso.disconnectTitle': 'Desconectar {name}?',
   'settings.sso.disconnectMessage': 'Você entrará com a senha até conectar {name} de novo.',

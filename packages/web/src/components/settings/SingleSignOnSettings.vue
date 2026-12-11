@@ -4,7 +4,7 @@
 // The server sends people back here with ?oidc=connected|taken|failed after the round trip.
 import { computed, onMounted, ref } from 'vue'
 import { authApi } from '../../lib/api.ts'
-import { deleteButton, greyButton } from '../../lib/buttons.ts'
+import { deleteButton, greyButton, mainButton } from '../../lib/buttons.ts'
 import { t } from '../../lib/i18n.ts'
 import { confirmDialog } from '../../lib/overlays.ts'
 import { loadSso, sso, takeFlag } from '../../lib/sso.ts'
@@ -29,14 +29,26 @@ onMounted(() => {
   if (flag === 'connected' || flag === 'taken' || flag === 'failed') result.value = flag
 })
 
-async function connect() {
-  busy.value = true
+// Connecting asks for the account's password first: being signed in is not enough to add a way in.
+const asking = ref(false)
+const password = ref('')
+
+function ask() {
   error.value = ''
   result.value = ''
+  password.value = ''
+  asking.value = true
+}
+
+async function connect() {
+  if (!password.value || busy.value) return
+  busy.value = true
+  error.value = ''
   try {
-    location.assign((await authApi.oidcLink()).url)
+    location.assign((await authApi.oidcLink(password.value)).url)
   } catch (failure) {
     error.value = (failure as Error).message
+    password.value = ''
     busy.value = false
   }
 }
@@ -68,7 +80,16 @@ async function disconnect() {
     <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl border border-line px-3 py-2 text-sm">
       <div class="min-w-0 flex-1 basis-48 break-words">{{ t(provider.linked ? 'settings.sso.rowConnected' : 'settings.sso.rowNotConnected', { name }) }}</div>
       <button v-if="provider.linked" :class="deleteButton" class="max-w-full whitespace-normal! text-center" :disabled="busy" @click="disconnect">{{ t('settings.sso.disconnect') }}</button>
-      <button v-else-if="atPublicUrl" :class="greyButton" class="max-w-full whitespace-normal! text-center" :disabled="busy" @click="connect">{{ t('settings.sso.connect', { name }) }}</button>
+      <button v-else-if="atPublicUrl && !asking" :class="greyButton" class="max-w-full whitespace-normal! text-center" :disabled="busy" @click="ask">{{ t('settings.sso.connect', { name }) }}</button>
+      <form v-else-if="atPublicUrl" class="basis-full" @submit.prevent="connect">
+        <input type="text" autocomplete="username" class="hidden" aria-hidden="true" tabindex="-1" />
+        <label class="block text-sm font-medium" for="sso-password">{{ t('settings.sso.password') }}</label>
+        <input id="sso-password" v-model="password" type="password" autocomplete="current-password" autofocus class="mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm outline-none focus:border-line-strong" />
+        <div class="mt-2 flex flex-wrap justify-end gap-2">
+          <button type="button" :class="greyButton" class="max-w-full whitespace-normal! text-center" :disabled="busy" @click="asking = false">{{ t('common.cancel') }}</button>
+          <button type="submit" :class="mainButton" class="max-w-full whitespace-normal! text-center" :disabled="busy || !password">{{ t('settings.sso.continue', { name }) }}</button>
+        </div>
+      </form>
       <p v-else class="basis-full text-ink-soft">
         {{ openAt[0] }}<a :href="publicLink" class="break-all text-accent hover:underline">{{ provider.publicUrl }}</a>{{ openAt[1] }}
       </p>

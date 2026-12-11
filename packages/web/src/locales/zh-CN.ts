@@ -1827,6 +1827,8 @@ export const zhCN: Messages = {
   'settings.sso.rowConnected': '{name} · 已连接',
   'settings.sso.rowNotConnected': '{name} · 未连接',
   'settings.sso.connect': '连接 {name}',
+  'settings.sso.password': '请输入 Vasta 密码以确认是您本人',
+  'settings.sso.continue': '继续前往 {name}',
   'settings.sso.disconnect': '断开连接',
   'settings.sso.disconnectTitle': '断开 {name}？',
   'settings.sso.disconnectMessage': '在你再次连接 {name} 之前，将使用密码登录。',

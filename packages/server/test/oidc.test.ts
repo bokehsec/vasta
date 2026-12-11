@@ -474,9 +474,23 @@ describe('connecting an account in Settings', () => {
     const response = await b.request('/api/auth/login', { method: 'POST', headers: APP, body: JSON.stringify({ username, password: PASSWORD }) })
     expect(response.status).toBe(200)
   }
+  it('asks for the account password: without it, or with a wrong one, nothing starts', async () => {
+    const w = await world()
+    const b = browser(w.app)
+    await logIn(b, 'alice')
+    const none = await b.request(LINK, { method: 'POST', headers: APP })
+    expect(none.status).toBe(403)
+    const wrong = await b.request(LINK, { method: 'POST', headers: APP, body: JSON.stringify({ password: 'not-her-password' }) })
+    expect(wrong.status).toBe(403)
+    expect(await wrong.json()).toEqual({ error: 'the password is wrong' })
+    expect(b.jar.has('__Host-vasta_oidc')).toBe(false)
+    const status = (await (await b.request('/api/auth/oidc/status')).json()) as { linked: boolean }
+    expect(status.linked).toBe(false)
+  })
+
   /** The signed-in person asks to connect: what the provider would be shown. */
   async function startLink(b: ReturnType<typeof browser>) {
-    const response = await b.request(LINK, { method: 'POST', headers: APP })
+    const response = await b.request(LINK, { method: 'POST', headers: APP, body: JSON.stringify({ password: PASSWORD }) })
     expect(response.status).toBe(200)
     return ((await response.json()) as { url: string }).url
   }
@@ -491,7 +505,7 @@ describe('connecting an account in Settings', () => {
   describe('who may start it', () => {
     it('needs a browser session: nobody signed in is refused', async () => {
       const w = await world()
-      const response = await browser(w.app).request(LINK, { method: 'POST', headers: APP })
+      const response = await browser(w.app).request(LINK, { method: 'POST', headers: APP, body: JSON.stringify({ password: PASSWORD }) })
       expect(response.status).toBe(401)
       expect(w.idp.calls).toEqual([])
     })
@@ -519,7 +533,7 @@ describe('connecting an account in Settings', () => {
       w.accounts.linkOidc(w.alice.id, ISSUER, 'subject-alice')
       const b = browser(w.app)
       await logIn(b, 'alice')
-      const response = await b.request(LINK, { method: 'POST', headers: APP })
+      const response = await b.request(LINK, { method: 'POST', headers: APP, body: JSON.stringify({ password: PASSWORD }) })
       expect(response.status).toBe(409)
       expect(b.jar.has('__Host-vasta_oidc')).toBe(false)
     })
@@ -528,7 +542,7 @@ describe('connecting an account in Settings', () => {
       const w = await world()
       const b = browser(w.app, '10.0.1.32:5174')
       await logIn(b, 'alice')
-      const response = await b.request(LINK, { method: 'POST', headers: APP })
+      const response = await b.request(LINK, { method: 'POST', headers: APP, body: JSON.stringify({ password: PASSWORD }) })
       expect(response.status).toBe(409)
       expect(((await response.json()) as { error: string }).error).toContain(PUBLIC_URL)
     })

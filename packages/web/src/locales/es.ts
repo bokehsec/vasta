@@ -1827,6 +1827,8 @@ export const es: Messages = {
   'settings.sso.rowConnected': '{name} · Conectada',
   'settings.sso.rowNotConnected': '{name} · No conectada',
   'settings.sso.connect': 'Conectar {name}',
+  'settings.sso.password': 'Tu contraseña de Vasta, para confirmar que eres tú',
+  'settings.sso.continue': 'Continuar a {name}',
   'settings.sso.disconnect': 'Desconectar',
   'settings.sso.disconnectTitle': '¿Desconectar {name}?',
   'settings.sso.disconnectMessage': 'Iniciarás sesión con tu contraseña hasta que vuelvas a conectar {name}.',

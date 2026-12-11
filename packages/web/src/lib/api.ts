@@ -335,7 +335,7 @@ export const authApi = {
   /** Whether the server has an identity provider to sign in with, and whether the signed-in person has connected their account to it. */
   oidcStatus: () => request<OidcStatus>('GET', '/api/auth/oidc/status'),
   /** Start connecting the signed-in person's account to the provider: the address to go to there. */
-  oidcLink: () => request<{ url: string }>('POST', '/api/auth/oidc/link'),
+  oidcLink: (password: string) => request<{ url: string }>('POST', '/api/auth/oidc/link', { password }),
   /** Disconnect the signed-in person's account from the provider. */
   oidcUnlink: () => request<void>('DELETE', '/api/auth/oidc/link'),
   /** The first account on a server that has none, with the setup code from the server's log. */

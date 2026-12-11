@@ -404,13 +404,21 @@ export function createApp({ store, media, now = () => new Date().toISOString(), 
       return c.redirect(started.url)
     })
 
-    // Settings › Single Sign-On: the signed-in person connects their own account. The answer is the
+    // Settings › Single Sign-On: the signed-in person connects their own account, giving their password. The answer is the
     // provider's address for the browser to go to; the callback below finishes it.
     authApi.post('/oidc/link', sessionAuth, async (c) => {
       c.header('cache-control', 'no-store')
       const auth = c.get('auth')
       // The session cookie and the provider's return must be on the same site.
       if (!atPublicUrl(c)) return c.json({ error: `open Vasta at ${oidc.publicUrl} to connect` }, 409)
+      // The password again: a browser left signed in, or a stolen session, must not be enough to add a way in.
+      const body = await c.req.json<{ password?: string }>().catch(() => ({}) as { password?: string })
+      try {
+        if (!(await users.verifyLogin(auth.user.username, String(body.password ?? '')))) return c.json({ error: 'the password is wrong' }, 403)
+      } catch (error) {
+        if (error instanceof AccountError) return c.json({ error: error.message }, 429)
+        throw error
+      }
       if (users.oidcConnected(auth.user.id, oidc.issuer)) return c.json({ error: 'this account is already connected' }, 409)
       let started
       try {
