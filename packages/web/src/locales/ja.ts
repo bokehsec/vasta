@@ -272,6 +272,10 @@ export const ja: Messages = {
   'auth.minChars': '8文字以上にしてください。',
   'auth.logIn': 'ログイン',
   'auth.loggingIn': 'ログイン中…',
+  'auth.signInWith': '{name} でログイン',
+  'auth.or': 'または',
+  'auth.notLinked': 'この {name} アカウントは Vasta のアカウントに接続されていません。',
+  'auth.signInFailed': '{name} でログインできませんでした。もう一度試すか、パスワードを使ってください。',
   'auth.createAccount': 'アカウントを作成',
   'auth.creating': '作成中…',
 

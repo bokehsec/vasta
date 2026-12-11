@@ -272,6 +272,10 @@ export const en = {
   'auth.minChars': 'At least 8 characters.',
   'auth.logIn': 'Log in',
   'auth.loggingIn': 'Logging in…',
+  'auth.signInWith': 'Sign in with {name}',
+  'auth.or': 'or',
+  'auth.notLinked': 'This {name} account is not connected to a Vasta account.',
+  'auth.signInFailed': 'Signing in with {name} did not work. Try again, or use your password.',
   'auth.createAccount': 'Create account',
   'auth.creating': 'Creating…',
 

@@ -272,6 +272,10 @@ export const zhCN: Messages = {
   'auth.minChars': '至少 8 个字符。',
   'auth.logIn': '登录',
   'auth.loggingIn': '登录中…',
+  'auth.signInWith': '使用 {name} 登录',
+  'auth.or': '或',
+  'auth.notLinked': '此 {name} 账户未连接到 Vasta 账户。',
+  'auth.signInFailed': '无法使用 {name} 登录。请重试，或使用密码。',
   'auth.createAccount': '创建账户',
   'auth.creating': '创建中…',
 

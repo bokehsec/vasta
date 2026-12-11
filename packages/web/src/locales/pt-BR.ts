@@ -272,6 +272,10 @@ export const ptBR: Messages = {
   'auth.minChars': 'Pelo menos 8 caracteres.',
   'auth.logIn': 'Entrar',
   'auth.loggingIn': 'Entrando…',
+  'auth.signInWith': 'Entrar com {name}',
+  'auth.or': 'ou',
+  'auth.notLinked': 'Esta conta do {name} não está conectada a uma conta do Vasta.',
+  'auth.signInFailed': 'Não foi possível entrar com {name}. Tente de novo ou use sua senha.',
   'auth.createAccount': 'Criar conta',
   'auth.creating': 'Criando…',
 

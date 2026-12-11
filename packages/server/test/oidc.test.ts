@@ -520,7 +520,8 @@ describe('pnpm vasta user identity', () => {
   const cli = fileURLToPath(new URL('../src/cli.ts', import.meta.url))
   const at = '2026-10-18T12:00:00.000Z'
 
-  it('links, lists, refuses a second owner and unlinks', () => {
+  // Each command is a process of its own, which takes a second or so on a busy machine.
+  it('links, lists, refuses a second owner and unlinks', { timeout: 60_000 }, () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'vasta-cli-'))
     const store = new NodeStore(path.join(dir, 'vasta.db'))
     for (const username of ['alice', 'bob']) store.putUser({ id: username, username, name: username, createdAt: at }, 'scrypt$1024$8$1$AA==$AA==')

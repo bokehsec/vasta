@@ -4,7 +4,7 @@
 import { computed, onMounted, ref } from 'vue'
 import VastaMark from '../components/VastaMark.vue'
 import { authApi } from '../lib/api.ts'
-import { mainButton } from '../lib/buttons.ts'
+import { greyButton, mainButton } from '../lib/buttons.ts'
 import { t } from '../lib/i18n.ts'
 import { join, logIn, session, setUp } from '../lib/session.ts'
 
@@ -17,6 +17,25 @@ const busy = ref(false)
 
 const inviteCode = new URLSearchParams(location.search).get('invite') ?? ''
 const invite = ref<{ invitedBy: string; spaceName?: string } | null>(null)
+// Signing in through an identity provider (docs/accounts.md): the server says whether it has one, and
+// sends people back here with ?signin=… when it turned them away.
+const provider = ref<{ name: string; url: string } | null>(null)
+const signin = new URLSearchParams(location.search).get('signin')
+const turnedAway = ref('')
+const providerUrl = computed(() => {
+  const next = `${location.pathname}${location.search}${location.hash}`
+  return provider.value ? `${provider.value.url}?next=${encodeURIComponent(next)}` : ''
+})
+onMounted(async () => {
+  if (signin) {
+    const params = new URLSearchParams(location.search)
+    params.delete('signin')
+    history.replaceState(null, '', `${location.pathname}${params.size ? `?${params}` : ''}${location.hash}`)
+  }
+  provider.value = (await authApi.methods().catch(() => ({}) as { oidc?: { name: string; url: string } })).oidc ?? null
+  if (signin && provider.value) turnedAway.value = t(signin === 'not-linked' ? 'auth.notLinked' : 'auth.signInFailed', { name: provider.value.name })
+})
+
 onMounted(async () => {
   if (!inviteCode || session.noUsers) return
   try {
@@ -76,6 +95,13 @@ const field = 'mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2 te
       <template v-if="mode !== 'login'">
         <label :class="['block text-sm font-medium', mode === 'setup' && 'mt-3']" for="setup-name">{{ t('auth.yourName') }}</label>
         <input id="setup-name" v-model="name" autocomplete="name" :autofocus="mode === 'join'" :class="field" />
+      </template>
+      <template v-if="mode === 'login' && provider">
+        <p v-if="turnedAway" class="mb-3 text-sm text-red-600 dark:text-red-400">{{ turnedAway }}</p>
+        <a :href="providerUrl" class="w-full whitespace-normal text-center" :class="greyButton">{{ t('auth.signInWith', { name: provider.name }) }}</a>
+        <div class="my-4 flex items-center gap-3 text-xs text-ink-faint">
+          <span class="h-px flex-1 bg-line"></span>{{ t('auth.or') }}<span class="h-px flex-1 bg-line"></span>
+        </div>
       </template>
       <label :class="['block text-sm font-medium', mode !== 'login' && 'mt-3']" for="login-username">{{ t('auth.username') }}</label>
       <input id="login-username" v-model="username" autocomplete="username" autocapitalize="none" :autofocus="mode === 'login'" :class="field" />

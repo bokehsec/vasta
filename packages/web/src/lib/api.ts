@@ -329,6 +329,8 @@ export const authApi = {
     return { user: (await response.json()) as User, replica }
   },
   login: (username: string, password: string) => request<User>('POST', '/api/auth/login', { username, password }),
+  /** Ways to sign in besides the password: an identity provider's button, when the server has one. */
+  methods: () => request<{ oidc?: { name: string; url: string } }>('GET', '/api/auth/methods'),
   /** The first account on a server that has none, with the setup code from the server's log. */
   setup: (data: { code: string; username: string; name: string; password: string; timeZone: string }) => request<User>('POST', '/api/auth/setup', data),
   /** What an invite link is (without logging in); fails when it is not valid any more. */

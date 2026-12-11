@@ -272,6 +272,10 @@ export const es: Messages = {
   'auth.minChars': 'Al menos 8 caracteres.',
   'auth.logIn': 'Iniciar sesión',
   'auth.loggingIn': 'Iniciando sesión…',
+  'auth.signInWith': 'Iniciar sesión con {name}',
+  'auth.or': 'o',
+  'auth.notLinked': 'Esta cuenta de {name} no está conectada a una cuenta de Vasta.',
+  'auth.signInFailed': 'No se pudo iniciar sesión con {name}. Inténtalo de nuevo o usa tu contraseña.',
   'auth.createAccount': 'Crear cuenta',
   'auth.creating': 'Creando…',
 
