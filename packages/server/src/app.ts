@@ -67,6 +67,7 @@ import { ChangeFeed, type DesktopListeners } from './events.ts'
 import { listInbox, setCaptureDone } from './inbox.ts'
 import { handleMcp } from './mcp.ts'
 import { NotificationService } from './notifications.ts'
+import { OidcService, cleanNext } from './oidc.ts'
 import { openApi } from './openapi.ts'
 import { MAX_PULL_LIMIT, MAX_PUSH_CHANGES, MAX_TEXT_OBJECTS, pull, push, textUpdates, type SyncChange } from './sync.ts'
 import { buildExport, zipExport } from './export.ts'
@@ -115,6 +116,8 @@ export interface AppOptions {
    * user in, making the first account if there is none (docs/desktop.md).
    */
   localKey?: string
+  /** Sign-in through an identity provider (VASTA_OIDC_*); without it the routes under /api/auth/oidc answer 404. */
+  oidc?: OidcService
 }
 
 type Env = { Variables: { auth: Auth } }
@@ -128,6 +131,13 @@ const SESSION_COOKIE = 'vasta_session'
  * still read there.
  */
 const HTTP_SESSION_COOKIE = 'vasta_session_http'
+/**
+ * Holds the browser-binding value of a sign-in under way, so only the browser that started it can
+ * finish it. Over https it carries the `__Host-` prefix (which needs Secure and path /), so another
+ * site under the same domain cannot plant one.
+ */
+const OIDC_COOKIE = 'vasta_oidc'
+const HOST_OIDC_COOKIE = '__Host-vasta_oidc'
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
 /**
  * Requests from the web app carry this header. Browsers only add custom headers to cross-site
@@ -180,7 +190,7 @@ const MCP_VERSION = '1.0.0'
 /** At most a little over a year per calendar request, so a bad range cannot expand forever. */
 const MAX_CALENDAR_DAYS = 400
 
-export function createApp({ store, media, now = () => new Date().toISOString(), feed = new ChangeFeed(), capture, accounts, captureToken, sparkyfitness, calendars, weblinks, webDir, telegram, replica = true, webUrl, reminders, desktop, localKey }: AppOptions) {
+export function createApp({ store, media, now = () => new Date().toISOString(), feed = new ChangeFeed(), capture, accounts, captureToken, sparkyfitness, calendars, weblinks, webDir, telegram, replica = true, webUrl, reminders, desktop, localKey, oidc }: AppOptions) {
   const app = new Hono<Env>()
   // A write the store refuses (another member's comment) is the caller's mistake, not the server's.
   app.onError((error, c) => {
@@ -351,6 +361,66 @@ export function createApp({ store, media, now = () => new Date().toISOString(), 
     setSessionCookie(c, secret, expiresAt)
     return c.redirect(target)
   })
+
+  // Sign-in methods besides the password, for the login screen.
+  authApi.get('/methods', (c) => c.json(oidc ? { oidc: { name: oidc.name, url: oidc.startUrl } } : {}))
+
+  if (oidc) {
+    /** Whether the request reached the public address the provider sends people back to (cookies belong to a site). */
+    const atPublicUrl = (c: Context) => {
+      const url = new URL(oidc.publicUrl)
+      const host = (c.req.header('x-forwarded-host') ?? c.req.header('host') ?? '').split(',')[0]!.trim().toLowerCase()
+      return host === url.host.toLowerCase() && (isHttps(c) ? 'https:' : 'http:') === url.protocol
+    }
+    const oidcCookie = (c: Context) => (isHttps(c) ? HOST_OIDC_COOKIE : OIDC_COOKIE)
+    const dropOidcCookie = (c: Context) => deleteCookie(c, oidcCookie(c), { path: '/', secure: isHttps(c) })
+    const failed = (c: Context, why: string) => {
+      console.warn(`OpenID Connect sign-in failed: ${why}`)
+      return c.redirect('/?signin=failed')
+    }
+
+    authApi.get('/oidc/start', async (c) => {
+      c.header('cache-control', 'no-store')
+      const next = cleanNext(c.req.query('next'))
+      if (!atPublicUrl(c) && c.req.query('at') !== '1') return c.redirect(`${oidc.startUrl}?next=${encodeURIComponent(next)}&at=1`)
+      let started
+      try {
+        started = await oidc.start(next)
+      } catch (error) {
+        return failed(c, error instanceof Error ? error.message : 'could not start')
+      }
+      setCookie(c, oidcCookie(c), started.binding, { path: '/', httpOnly: true, sameSite: 'Lax', secure: isHttps(c), maxAge: 600 })
+      return c.redirect(started.url)
+    })
+
+    authApi.get('/oidc/callback', async (c) => {
+      c.header('cache-control', 'no-store')
+      const binding = getCookie(c, oidcCookie(c))
+      dropOidcCookie(c)
+      const { state, code, iss, error } = c.req.query()
+      if (error) return failed(c, `the provider answered with an error (${error.slice(0, 40).replace(/[^\w .-]/g, '')})`)
+      if (!state || !code) return failed(c, 'the provider’s answer has no state or code')
+      let identity
+      try {
+        identity = await oidc.finish({ state, code, iss, binding })
+      } catch (problem) {
+        return failed(c, problem instanceof Error ? problem.message : 'could not finish')
+      }
+      // Only a link an operator made says who this is: no account is found by name or made here.
+      const user = users.userForIdentity(identity.issuer, identity.subject)
+      if (!user) {
+        // The subject is what `user identity` takes, and no secret: logged so an operator can link it.
+        console.warn(`OpenID Connect sign-in refused: subject ${identity.subject.replace(/[^\w.:@|-]/g, '?')} is not linked to an account (pnpm vasta user identity)`)
+        return c.redirect('/?signin=not-linked')
+      }
+      const { secret, expiresAt } = users.startSession(user.id, c.req.header('user-agent'))
+      setSessionCookie(c, secret, expiresAt)
+      return c.redirect(identity.next)
+    })
+  } else {
+    // Answered here, so a visitor who is not logged in sees "not found" rather than the login check of /api.
+    authApi.all('/oidc/*', (c) => c.json({ error: 'not found' }, 404))
+  }
 
   authApi.post('/logout', (c) => {
     const secret = sessionSecret(c)

@@ -85,6 +85,13 @@ To move existing files into a bucket, set the `VASTA_S3_*` settings and run
   addresses, so accounts cannot reach your LAN through it. Allow the ones you need (a Nextcloud
   calendar, an ntfy server for reminders) with `VASTA_ALLOW_PRIVATE_FETCH`
   ([accounts.md](accounts.md#how-it-is-protected)).
+- **Sign in with an identity provider**: set `VASTA_OIDC_ISSUER`, `VASTA_OIDC_CLIENT_ID`,
+  `VASTA_OIDC_CLIENT_SECRET_FILE` (a file holding the secret, e.g. a Docker secret; or
+  `VASTA_OIDC_CLIENT_SECRET`) and `VASTA_OIDC_PUBLIC_URL` (the address people use to reach this
+  server over HTTPS; the provider's return address is `<it>/api/auth/oidc/callback`), and optionally
+  `VASTA_OIDC_NAME` for the button's label. With any of the four missing the button stays off. People
+  are linked to their accounts with `vasta user identity`
+  ([accounts.md](accounts.md#sign-in-with-an-identity-provider-openid-connect)).
 - **Moving a database**: copy it with the server stopped, or with
   `sqlite3 vasta.db ".backup copy.db"`, and copy `media/` next to it.
 

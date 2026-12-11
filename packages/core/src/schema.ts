@@ -229,6 +229,17 @@ CREATE TABLE IF NOT EXISTS sessions (
   user_agent TEXT
 );
 
+-- Sign-in through an identity provider (OpenID Connect): which account a provider's person is. Only
+-- an operator links one (\`pnpm vasta user identity\`); signing in never makes or matches accounts.
+CREATE TABLE IF NOT EXISTS user_identities (
+  issuer     TEXT NOT NULL,
+  subject    TEXT NOT NULL,
+  user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (issuer, subject)
+);
+CREATE INDEX IF NOT EXISTS user_identities_user ON user_identities(user_id);
+
 -- Failed logins per username, so the throttle survives a restart. \`until\` is epoch ms.
 CREATE TABLE IF NOT EXISTS login_failures (
   name       TEXT PRIMARY KEY,

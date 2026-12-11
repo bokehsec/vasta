@@ -6,6 +6,8 @@
 //   user passwd <username>
 //   user set <username> [--name …] [--tz …|none] [--capture-space <space>|none]
 //   user telegram <username> <telegram user id|none>
+//   user identity <username> <subject> [--issuer URL]   let them sign in with an identity provider (docs/accounts.md)
+//   user identity <username> --remove                   unlink their identities
 //   user remove <username>
 //   space list
 //   space create <name> --owner <username>
@@ -51,6 +53,8 @@ const { values, positionals } = parseArgs({
     owner: { type: 'string' },
     role: { type: 'string', default: 'editor' },
     scope: { type: 'string', default: 'capture' },
+    issuer: { type: 'string' },
+    remove: { type: 'boolean', default: false },
     all: { type: 'boolean', default: false },
     'no-media': { type: 'boolean', default: false },
     help: { type: 'boolean', short: 'h', default: false },
@@ -68,6 +72,8 @@ pnpm vasta user list
 pnpm vasta user passwd <username>
 pnpm vasta user set <username> [--name …] [--tz …|none] [--capture-space <space>|none]
 pnpm vasta user telegram <username> <telegram user id|none>
+pnpm vasta user identity <username> <subject> [--issuer URL]
+pnpm vasta user identity <username> --remove
 pnpm vasta user remove <username>
 pnpm vasta space list
 pnpm vasta space create <name> --owner <username>
@@ -148,7 +154,8 @@ async function newPassword(): Promise<string> {
 
 function describeUser(user: User): string {
   const spaces = store.listUserSpaces(user.id).map((s) => `${s.name} (${store.memberRole(s.id, user.id)})`)
-  const extras = [user.timeZone && `tz ${user.timeZone}`, user.telegramUserId !== undefined && `telegram ${user.telegramUserId}`].filter(Boolean)
+  const identities = store.listIdentities(user.id).length
+  const extras = [user.timeZone && `tz ${user.timeZone}`, user.telegramUserId !== undefined && `telegram ${user.telegramUserId}`, identities > 0 && 'OpenID Connect linked'].filter(Boolean)
   return `${user.username}  "${user.name}"${extras.length ? `  ${extras.join(', ')}` : ''}\n    spaces: ${spaces.join(', ') || 'none'}`
 }
 
@@ -209,6 +216,21 @@ async function run() {
     }
     store.putUser(next)
     console.info(value === 'none' ? `Unlinked Telegram from ${user.username}.` : `Telegram user ${value} now captures as ${user.username}.`)
+    return
+  }
+  if (group === 'user' && command === 'identity') {
+    const user = findUser(arg(2, 'username'))
+    if (values.remove) {
+      const count = accounts.unlinkIdentities(user.id)
+      console.info(count ? `Unlinked ${count === 1 ? 'the identity' : `${count} identities`} of ${user.username}; they can still sign in with their password.` : `${user.username} had no identity linked.`)
+      return
+    }
+    const subject = arg(3, 'subject (the provider’s id for this person, e.g. the user’s ID in Pocket ID)')
+    const issuer = (values.issuer ?? process.env.VASTA_OIDC_ISSUER ?? '').trim()
+    if (!issuer) throw new UsageError('pass --issuer <the provider’s address>, or set VASTA_OIDC_ISSUER')
+    if (!/^https?:\/\/[^\s/]+/.test(issuer)) throw new UsageError(`${issuer} is not an http(s) address`)
+    accounts.linkIdentity(user.id, issuer, subject)
+    console.info(`${user.username} can now sign in as ${subject} from ${issuer}.`)
     return
   }
   if (group === 'user' && command === 'remove') {

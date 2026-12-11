@@ -8,6 +8,12 @@ GitHub release page.
 
 ### Added
 
+- **Sign in with your identity provider.** A server can now offer **Sign in with Pocket ID** (or
+  Authentik, Keycloak, any OpenID Connect provider) next to the password. It is off until the
+  server's settings turn it on (`VASTA_OIDC_*`, in docs/deploy.md). Only people you link can use it:
+  `vasta user identity <username> <subject>` ties an account to the person's id at the provider, and
+  anyone else is turned back without an account being made or matched by name or email. Passwords,
+  tokens and agents work as before.
 - **Share a page with anyone, by link.** A page's **⋯** menu has **Share publicly…**: turn on its
   public link, copy it, and anyone with it can read the page in a browser without an account. They
   see the title, cover, text and pictures, as the page is now, including later edits; never its

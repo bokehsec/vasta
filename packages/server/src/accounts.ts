@@ -497,6 +497,26 @@ export class AccountService {
     return { user, sessionId: id }
   }
 
+  // Identity providers (OpenID Connect): a sign-in belongs to an account only through a link an
+  // operator made here. Names and email addresses never decide it, and signing in makes no accounts.
+
+  /** The user an identity provider's person is linked to, if anyone. */
+  userForIdentity(issuer: string, subject: string): User | undefined {
+    return this.store.findUserByIdentity(issuer, subject)
+  }
+
+  /** Link an identity to a user; an identity belongs to one user only. */
+  linkIdentity(userId: Id, issuer: string, subject: string) {
+    const owner = this.store.findUserByIdentity(issuer, subject)
+    if (owner && owner.id !== userId) throw new AccountError(`that identity is already linked to ${owner.username}`)
+    if (!owner) this.store.linkIdentity({ issuer, subject, userId, createdAt: this.now() })
+  }
+
+  /** Unlink all of a user's identities; how many there were. */
+  unlinkIdentities(userId: Id): number {
+    return this.store.unlinkIdentities(userId)
+  }
+
   endSession(secret: string) {
     this.store.deleteSession(sha256(secret))
   }

@@ -23,6 +23,13 @@
 //   VASTA_LOCAL_KEY       set by the desktop app running this server for its own user: the key it
 //                         logs in with (/api/auth/local); the server also stops when its stdin closes,
 //                         so it never outlives the app (docs/desktop.md)
+//   VASTA_OIDC_ISSUER     sign in with an identity provider (OpenID Connect, e.g. Pocket ID): its address,
+//                         with VASTA_OIDC_CLIENT_ID, VASTA_OIDC_CLIENT_SECRET_FILE (a file holding the
+//                         secret; or VASTA_OIDC_CLIENT_SECRET), VASTA_OIDC_PUBLIC_URL (this server's
+//                         public address; the provider returns people to
+//                         <it>/api/auth/oidc/callback) and VASTA_OIDC_NAME (button label). All are
+//                         needed; with any missing the feature stays off. Accounts are linked to
+//                         identities with `pnpm vasta user identity` (docs/accounts.md)
 //   TELEGRAM_BOT_TOKEN    enables the Telegram channel (token from @BotFather)
 //   TELEGRAM_ALLOWED_CHAT_IDS  comma-separated chats the bot listens in (optional; only the first
 //                              value: Settings › Telegram changes the list, kept in the database)
@@ -44,6 +51,7 @@ import { CaptureService } from './capture.ts'
 import { ChangeFeed, DesktopListeners } from './events.ts'
 import { createMediaStore, describeMediaStore } from './media.ts'
 import { ChannelSettings } from './channels.ts'
+import { oidcFromEnv } from './oidc.ts'
 import { PushService } from './push.ts'
 import { ReminderService, type TelegramExtra } from './reminders.ts'
 import { TelegramBot, telegramAccess } from './telegram.ts'
@@ -154,12 +162,14 @@ reminders =
       })
 reminders?.start()
 
-const server = serve({ fetch: createApp({ store, media, feed, capture, accounts, calendars, sparkyfitness, weblinks, reminders, desktop, telegram: { username: () => bot?.username, running: !!bot, channels }, replica: process.env.VASTA_REPLICA !== '0', ...(env.VASTA_WEB_URL ? { webUrl: env.VASTA_WEB_URL } : {}), ...(webDir ? { webDir } : {}), ...(localKey ? { localKey } : {}) }).fetch, port, hostname }, () => {
+const oidc = oidcFromEnv(env)
+const server = serve({ fetch: createApp({ store, media, feed, capture, accounts, calendars, sparkyfitness, weblinks, reminders, desktop, telegram: { username: () => bot?.username, running: !!bot, channels }, replica: process.env.VASTA_REPLICA !== '0', ...(env.VASTA_WEB_URL ? { webUrl: env.VASTA_WEB_URL } : {}), ...(webDir ? { webDir } : {}), ...(localKey ? { localKey } : {}), ...(oidc ? { oidc } : {}) }).fetch, port, hostname }, () => {
   console.info(`Vasta server on http://${hostname}:${port} (data: ${dataDir}, time zone: ${timeZone})`)
   console.info(`Media: ${describeMediaStore(media)}`)
   if (webDir) console.info(`Serving the web app from ${webDir}`)
   const setupCode = accounts.setupCode()
   if (setupCode && !localKey) console.warn(`No accounts yet: open ${env.VASTA_WEB_URL ?? 'the web app'} and create the first one with the setup code ${setupCode} (or \`${inDocker ? 'docker exec -it vasta vasta' : 'pnpm vasta'} user add <username>\`)`)
+  if (oidc) console.info(`Sign in with ${oidc.name} is on (return address ${oidc.redirectUri})`)
   if (captureToken) console.info('VASTA_CAPTURE_TOKEN is set: it captures as the oldest user (per-user tokens: `pnpm vasta token add`)')
 })
 

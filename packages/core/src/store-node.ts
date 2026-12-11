@@ -275,6 +275,33 @@ export class NodeStore extends Store {
     this.db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(now)
   }
 
+  // Identities from an identity provider (OpenID Connect), linked to a user by an operator.
+
+  /** The user an identity provider's person (issuer + subject) is linked to. */
+  findUserByIdentity(issuer: string, subject: string): User | undefined {
+    const row = this.db
+      .prepare('SELECT u.* FROM users u JOIN user_identities i ON i.user_id = u.id WHERE i.issuer = ? AND i.subject = ?')
+      .get(issuer, subject) as Row | undefined
+    return row ? rowToUser(row) : undefined
+  }
+
+  /** Link an identity to a user; throws when it is already linked (to anyone). */
+  linkIdentity(identity: { issuer: string; subject: string; userId: Id; createdAt: string }) {
+    this.db
+      .prepare('INSERT INTO user_identities (issuer, subject, user_id, created_at) VALUES (?, ?, ?, ?)')
+      .run(identity.issuer, identity.subject, identity.userId, identity.createdAt)
+  }
+
+  /** Unlink all of a user's identities; returns how many there were. */
+  unlinkIdentities(userId: Id): number {
+    return Number(this.db.prepare('DELETE FROM user_identities WHERE user_id = ?').run(userId).changes)
+  }
+
+  listIdentities(userId: Id): { issuer: string; subject: string; createdAt: string }[] {
+    const rows = this.db.prepare('SELECT * FROM user_identities WHERE user_id = ? ORDER BY created_at, rowid').all(userId) as Row[]
+    return rows.map((row) => ({ issuer: row.issuer as string, subject: row.subject as string, createdAt: row.created_at as string }))
+  }
+
   putToken(token: ApiToken, hash: string) {
     this.db
       .prepare('INSERT INTO api_tokens (id, user_id, name, hash, scope, created_at) VALUES (?, ?, ?, ?, ?, ?)')
