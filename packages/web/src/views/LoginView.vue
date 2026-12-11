@@ -96,13 +96,7 @@ const field = 'mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2 te
         <label :class="['block text-sm font-medium', mode === 'setup' && 'mt-3']" for="setup-name">{{ t('auth.yourName') }}</label>
         <input id="setup-name" v-model="name" autocomplete="name" :autofocus="mode === 'join'" :class="field" />
       </template>
-      <template v-if="mode === 'login' && provider">
-        <p v-if="turnedAway" class="mb-3 text-sm text-red-600 dark:text-red-400">{{ turnedAway }}</p>
-        <a :href="providerUrl" class="w-full whitespace-normal text-center" :class="greyButton">{{ t('auth.signInWith', { name: provider.name }) }}</a>
-        <div class="my-4 flex items-center gap-3 text-xs text-ink-faint">
-          <span class="h-px flex-1 bg-line"></span>{{ t('auth.or') }}<span class="h-px flex-1 bg-line"></span>
-        </div>
-      </template>
+      <p v-if="mode === 'login' && provider && turnedAway" class="mb-3 text-sm text-red-600 dark:text-red-400">{{ turnedAway }}</p>
       <label :class="['block text-sm font-medium', mode !== 'login' && 'mt-3']" for="login-username">{{ t('auth.username') }}</label>
       <input id="login-username" v-model="username" autocomplete="username" autocapitalize="none" :autofocus="mode === 'login'" :class="field" />
       <label class="mt-3 block text-sm font-medium" for="login-password">{{ t('auth.password') }}</label>
@@ -117,6 +111,12 @@ const field = 'mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2 te
       >
         {{ mode === 'login' ? (busy ? t('auth.loggingIn') : t('auth.logIn')) : busy ? t('auth.creating') : t('auth.createAccount') }}
       </button>
+      <template v-if="mode === 'login' && provider">
+        <div class="my-4 flex items-center gap-3 text-xs text-ink-faint">
+          <span class="h-px flex-1 bg-line"></span>{{ t('auth.or') }}<span class="h-px flex-1 bg-line"></span>
+        </div>
+        <a :href="providerUrl" class="w-full whitespace-normal text-center" :class="greyButton">{{ t('auth.signInWith', { name: provider.name }) }}</a>
+      </template>
     </form>
   </div>
 </template>

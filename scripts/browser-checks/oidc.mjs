@@ -57,15 +57,15 @@ const fail = (message) => {
   throw new Error(message)
 }
 
-step('the login screen offers the provider above the password form')
+step('the login screen offers the provider below the password form')
 const page = await (await browser.newContext()).newPage()
 await page.goto(`${base}/settings`)
 const button = page.getByRole('link', { name: 'Sign in with Pocket ID' })
 await button.waitFor()
 await page.locator('#login-password').waitFor()
 const box = await button.boundingBox()
-const field = await page.locator('#login-username').boundingBox()
-if (!(box.y < field.y)) fail('the button is not above the password form')
+const logIn = await page.locator('button[type=submit]').boundingBox()
+if (!(box.y > logIn.y + logIn.height)) fail('the button is not below the password form')
 if ((await button.evaluate((el) => el.scrollWidth > el.clientWidth))) fail('the button label is cut off')
 
 step('a linked person signs in and lands on the page they asked for')
