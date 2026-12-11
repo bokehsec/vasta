@@ -106,7 +106,6 @@ pnpm vasta user list
 pnpm vasta user passwd <username>                       # logs their sessions out
 pnpm vasta user set <username> --name "Ana" --tz Europe/Lisbon --capture-space <space>
 pnpm vasta user telegram <username> <telegram user id>  # or "none"
-pnpm vasta user identity <username> <subject>           # sign in with an identity provider, below
 pnpm vasta user remove <username>                       # refused while they are a space's only owner
 
 pnpm vasta space list                                   # ids, names, members
@@ -127,35 +126,37 @@ stdin (`echo "$PASSWORD" | pnpm vasta user add …`).
 ## Sign in with an identity provider (OpenID Connect)
 
 Besides the password, people can sign in through an identity provider such as Pocket ID, Authentik
-or Keycloak: the login screen then shows a **Sign in with …** button. It is optional and off until
-you set all of these (see [deploy.md](deploy.md#other-settings-worth-knowing)):
+or Keycloak: the login screen then shows a **Continue with …** button below the password form. It
+is optional and off until you set all of these (see [deploy.md](deploy.md#other-settings-worth-knowing)):
 
 | Setting | What it is |
 | --- | --- |
-| `VASTA_OIDC_ISSUER` | The provider's address, exactly as it names itself (e.g. `https://id.example.com`, no trailing slash unless the provider's has one) |
-| `VASTA_OIDC_CLIENT_ID` | The client id you made for Vasta at the provider |
-| `VASTA_OIDC_CLIENT_SECRET_FILE` | A file holding the client secret (or `VASTA_OIDC_CLIENT_SECRET`) |
-| `VASTA_OIDC_PUBLIC_URL` | This server's public address (e.g. `https://vasta.example.com`) |
-| `VASTA_OIDC_NAME` | The button's label (default "OpenID Connect") |
+| `OIDC_ISSUER` | The provider's address, exactly as it names itself (e.g. `https://id.example.com`, no trailing slash unless the provider's has one) |
+| `OIDC_CLIENT_ID` | The client id you made for Vasta at the provider |
+| `OIDC_CLIENT_SECRET_FILE` | A file holding the client secret (or `OIDC_CLIENT_SECRET`) |
+| `OIDC_PUBLIC_URL` | This server's public address (e.g. `https://vasta.example.com`) |
+| `OIDC_DISPLAY_NAME` | The provider's name on screen (default "OpenID Connect") |
 
-At the provider, add `<VASTA_OIDC_PUBLIC_URL>/api/auth/oidc/callback` as the client's return
-address (redirect URI). If a setting is missing or the secret file can't be read, the server logs
-one warning and starts without the button; password login is never affected.
+At the provider, add `<OIDC_PUBLIC_URL>/api/auth/oidc/callback` as the client's return address
+(redirect URI). If a setting is missing or the secret file can't be read, the server logs one
+warning and starts without the button; password login is never affected.
 
-**Only people you link can sign in.** Signing in never makes an account and never matches one by
-username, email or name. You link each person once, on the server, with the id the provider gives
-them (their *subject*; in Pocket ID, the user's ID):
+**Everyone connects their own account.** Signing in with the provider never makes an account and
+never matches one by username, email or name. Each person signs in with their password, opens
+**Settings › Single Sign-On** and chooses **Connect …**; they sign in at the provider, and from then
+on the button signs them in. **Disconnect** there removes the connection; the password keeps working
+throughout. Someone the provider knows who has not connected an account is sent back to the login
+screen with a message and gets no session.
 
-```sh
-pnpm vasta user identity ana 4f1c0e1e-…                  # uses VASTA_OIDC_ISSUER; or add --issuer https://id.example.com
-pnpm vasta user identity ana --remove                    # unlinks; their password still works
-```
-
-An identity belongs to one account only; the command refuses one that is linked to someone else.
-`pnpm vasta user list` marks the accounts that have a link. Someone the provider knows but you
-haven't linked is sent back to the login screen with a message and gets no session. Removing an
-account removes its links. Sessions started this way are ordinary sessions: they last 30 days and
-**Log out** ends them (a new sign-in goes through the provider again).
+- Connecting works only at the public address (`OIDC_PUBLIC_URL`), because the session and the
+  provider's return must be on the same site; at any other address the section says where to open
+  Vasta instead.
+- It must be the session that started it that finishes it, and only in a browser, not with a token.
+- A provider account can be connected to one Vasta account only; one that is connected to someone
+  else is refused, never moved. A person has one connection per provider.
+- Removing an account removes its connection. Sessions started through the provider are ordinary
+  sessions: they last 30 days and **Log out** ends them (a new sign-in goes through the provider
+  again). `pnpm vasta user list` marks the accounts that are connected.
 
 ## Channels
 

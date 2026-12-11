@@ -1,18 +1,23 @@
 // Sign in with an identity provider (OpenID Connect) in the test env, against a stand-in provider
 // this script runs itself on 127.0.0.1:5185 (it approves everyone, as the subject in `who`).
-// Start the test env with the provider's settings, and link tester to the subject "tester-subject":
-//   VASTA_OIDC_ISSUER=http://127.0.0.1:5185 VASTA_OIDC_CLIENT_ID=vasta-check VASTA_OIDC_CLIENT_SECRET=check-secret \
-//   VASTA_OIDC_PUBLIC_URL=http://127.0.0.1:5183 VASTA_OIDC_NAME='Pocket ID' scripts/test-env.sh <dir>
-//   VASTA_DATA=<dir> node packages/server/src/cli.ts user identity tester tester-subject --issuer http://127.0.0.1:5185
-//   node oidc.mjs [base]
+// Run it against the built app the server itself serves (`pnpm --filter @vasta/web build`, then
+// port 5184): connecting an account only works at the server's public address, and through Vite's
+// proxy (5183) the server sees its own address instead. Start the test env with the provider's
+// settings (scripts/test-env.sh <dir>; its login: tester / test-password, nobody is connected at
+// the start):
+//   OIDC_ISSUER=http://127.0.0.1:5185 OIDC_CLIENT_ID=vasta-check OIDC_CLIENT_SECRET=check-secret \
+//   OIDC_PUBLIC_URL=http://127.0.0.1:5184 OIDC_DISPLAY_NAME='Pocket ID' scripts/test-env.sh <dir>
+//   node oidc.mjs http://127.0.0.1:5184
+// The person connects their own account in Settings › Single Sign-On: no command-line step.
 import { createHash, createSign, generateKeyPairSync } from 'node:crypto'
 import { createServer } from 'node:http'
 import { chromium } from 'playwright'
 
-const base = process.argv[2] ?? 'http://127.0.0.1:5183'
+const base = process.argv[2] ?? 'http://127.0.0.1:5184'
 if (!/^http:\/\/127\.0\.0\.1:518[34]$/.test(base)) throw new Error('test env only (5183/5184)')
 const ISSUER = 'http://127.0.0.1:5185'
-setTimeout(() => (console.log('timed out'), process.exit(1)), 90000).unref()
+const NAME = 'Pocket ID'
+setTimeout(() => (console.log('timed out'), process.exit(1)), 120000).unref()
 const step = (name) => console.log(`• ${name}`)
 
 // The stand-in provider -----------------------------------------------------------
@@ -56,48 +61,113 @@ const browser = await chromium.launch()
 const fail = (message) => {
   throw new Error(message)
 }
+const cut = (locator) => locator.evaluate((el) => el.scrollWidth > el.clientWidth + 1)
+const me = (page) => page.evaluate(() => fetch('/api/auth/me').then((r) => (r.ok ? r.json() : { status: r.status })))
+const logout = async (page) => {
+  await page.evaluate(() => fetch('/api/auth/logout', { method: 'POST', headers: { 'x-requested-with': 'vasta' } }))
+  await page.goto(base)
+  await page.locator('#login-password').waitFor()
+}
+const passwordLogin = async (page, address = base) => {
+  await page.goto(address)
+  await page.fill('#login-username', 'tester')
+  await page.fill('#login-password', 'test-password')
+  await page.click('button[type=submit]')
+  await page.waitForSelector('nav', { state: 'attached', timeout: 30000 })
+}
+const section = (page) => page.locator('section#oidc')
 
-step('the login screen offers the provider below the password form')
-const page = await (await browser.newContext()).newPage()
+step('the login screen offers the provider below the password form, label whole')
+const context = await browser.newContext({ serviceWorkers: 'block' })
+const page = await context.newPage()
 await page.goto(`${base}/settings`)
-const button = page.getByRole('link', { name: 'Sign in with Pocket ID' })
+const button = page.getByRole('link', { name: `Continue with ${NAME}` })
 await button.waitFor()
 await page.locator('#login-password').waitFor()
 const box = await button.boundingBox()
 const logIn = await page.locator('button[type=submit]').boundingBox()
 if (!(box.y > logIn.y + logIn.height)) fail('the button is not below the password form')
-if ((await button.evaluate((el) => el.scrollWidth > el.clientWidth))) fail('the button label is cut off')
+if (await cut(button)) fail('the button label is cut off')
 
-step('a linked person signs in and lands on the page they asked for')
+step('nobody is connected yet: the provider is refused, with the message, and no session')
 await button.click()
-await page.waitForSelector('nav', { state: 'attached', timeout: 30000 })
+await page.getByText(`This ${NAME} account is not connected to a Vasta account. Sign in with your password and connect it in Settings.`).waitFor()
+if (page.url().includes('signin=')) fail('the message stays in the address')
+if ((await me(page)).status !== 401) fail('someone got a session')
+
+step('password sign-in, then Settings › Single Sign-On › Connect')
+await passwordLogin(page, `${base}/settings#oidc`)
+await section(page).getByRole('heading', { name: 'Single Sign-On' }).waitFor()
+await section(page).getByText(`${NAME} · Not connected`).waitFor()
+await section(page).getByRole('button', { name: `Connect ${NAME}` }).click()
+await section(page).getByText(`${NAME} · Connected`).waitFor({ timeout: 30000 })
+await section(page).getByText(`Connected. You can now sign in with ${NAME}.`).waitFor()
+if (page.url().includes('oidc=')) fail('the result stays in the address')
 if (new URL(page.url()).pathname !== '/settings') fail(`landed on ${page.url()}`)
-const me = await page.evaluate(() => fetch('/api/auth/me').then((r) => r.json()))
-if (me.username !== 'tester') fail(`signed in as ${me.username}`)
+if ((await me(page)).username !== 'tester') fail('the session changed')
+if (!(await section(page).getByRole('button', { name: 'Disconnect' }).isVisible())) fail('no Disconnect button')
 
-step('logging out ends it; the password still works')
-await page.evaluate(() => fetch('/api/auth/logout', { method: 'POST', headers: { 'x-requested-with': 'vasta' } }))
-await page.goto(base)
-await page.fill('#login-username', 'tester')
-await page.fill('#login-password', 'test-password')
-await page.click('button[type=submit]')
+step('log out; Continue with Pocket ID signs in as the same account')
+await logout(page)
+await page.getByRole('link', { name: `Continue with ${NAME}` }).click()
 await page.waitForSelector('nav', { state: 'attached', timeout: 30000 })
+if ((await me(page)).username !== 'tester') fail('not signed in as tester')
 
-step('someone the provider knows but nobody linked is turned back, with a message and no session')
-who = 'a-stranger'
-const stranger = await (await browser.newContext()).newPage()
-await stranger.goto(base)
-await stranger.getByRole('link', { name: 'Sign in with Pocket ID' }).click()
-await stranger.getByText('This Pocket ID account is not connected to a Vasta account.').waitFor()
-if (stranger.url().includes('signin=')) fail('the message stays in the address')
-if ((await stranger.evaluate(() => fetch('/api/auth/me').then((r) => r.status))) !== 401) fail('the stranger got a session')
-await stranger.locator('#login-password').waitFor()
+step('Disconnect asks first, then removes the connection')
+await page.goto(`${base}/settings#oidc`)
+await section(page).getByRole('button', { name: 'Disconnect' }).click()
+await page.locator('form').filter({ hasText: `Disconnect ${NAME}?` }).getByRole('button', { name: 'Disconnect' }).click()
+await section(page).getByText(`${NAME} · Not connected`).waitFor()
 
-step('phone width: the label is whole')
-await stranger.setViewportSize({ width: 320, height: 640 })
-const narrow = stranger.getByRole('link', { name: 'Sign in with Pocket ID' })
-if (await narrow.evaluate((el) => el.scrollWidth > el.clientWidth)) fail('the button label is cut off on a phone')
-await stranger.screenshot({ path: 'oidc-login.png' })
+step('the provider is then refused again, with the message')
+await logout(page)
+await page.getByRole('link', { name: `Continue with ${NAME}` }).click()
+await page.getByText(`This ${NAME} account is not connected to a Vasta account.`).waitFor()
+if ((await me(page)).status !== 401) fail('someone got a session')
+
+step('a link round trip finished by someone else links nothing')
+await passwordLogin(page, `${base}/settings#oidc`)
+await section(page).getByText(`${NAME} · Not connected`).waitFor()
+const started = await page.evaluate(() => fetch('/api/auth/oidc/link', { method: 'POST', headers: { 'x-requested-with': 'vasta' } }).then((r) => r.json()))
+const bystander = await (await browser.newContext({ serviceWorkers: 'block' })).newPage()
+await bystander.goto(started.url)
+await bystander.waitForURL(/oidc=failed/)
+await bystander.close()
+await page.reload()
+await section(page).getByText(`${NAME} · Not connected`).waitFor()
+
+step('phone width: labels are whole, in the login screen and in Settings')
+await page.setViewportSize({ width: 320, height: 640 })
+const connect = section(page).getByRole('button', { name: `Connect ${NAME}` })
+await connect.waitFor()
+if (await cut(connect)) fail('the Connect label is cut off on a phone')
+await connect.scrollIntoViewIfNeeded()
+await page.screenshot({ path: 'oidc-settings.png' })
+await connect.click()
+await section(page).getByText(`${NAME} · Connected`).waitFor({ timeout: 30000 })
+const disconnect = section(page).getByRole('button', { name: 'Disconnect' })
+if (await cut(disconnect)) fail('the Disconnect label is cut off on a phone')
+await page.evaluate(() => fetch('/api/auth/oidc/link', { method: 'DELETE', headers: { 'x-requested-with': 'vasta' } }))
+await logout(page)
+const narrow = page.getByRole('link', { name: `Continue with ${NAME}` })
+if (await cut(narrow)) fail('the login button label is cut off on a phone')
+await page.screenshot({ path: 'oidc-login.png' })
+
+step('at another address the section says where to connect, with a link')
+const other = await (await browser.newContext({ serviceWorkers: 'block' })).newPage()
+const elsewhere = base.replace('127.0.0.1', 'localhost')
+try {
+  await other.goto(elsewhere, { timeout: 5000 })
+} catch {
+  console.log('  (skipped: localhost does not reach the test env here)')
+}
+if (other.url().startsWith(elsewhere)) {
+  await passwordLogin(other, `${elsewhere}/settings#oidc`)
+  await section(other).getByText('To connect, open Vasta at').waitFor()
+  if ((await section(other).getByRole('button', { name: `Connect ${NAME}` }).count()) !== 0) fail('Connect shows at another address')
+  const href = await section(other).getByRole('link', { name: base }).getAttribute('href')
+  if (href !== `${base}/settings#oidc`) fail(`the link goes to ${href}`)
+}
 
 console.log('ok')
 await browser.close()

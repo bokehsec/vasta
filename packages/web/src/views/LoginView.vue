@@ -7,6 +7,7 @@ import { authApi } from '../lib/api.ts'
 import { greyButton, mainButton } from '../lib/buttons.ts'
 import { t } from '../lib/i18n.ts'
 import { join, logIn, session, setUp } from '../lib/session.ts'
+import { loadSso, sso, takeFlag } from '../lib/sso.ts'
 
 const code = ref('')
 const name = ref('')
@@ -19,20 +20,15 @@ const inviteCode = new URLSearchParams(location.search).get('invite') ?? ''
 const invite = ref<{ invitedBy: string; spaceName?: string } | null>(null)
 // Signing in through an identity provider (docs/accounts.md): the server says whether it has one, and
 // sends people back here with ?signin=… when it turned them away.
-const provider = ref<{ name: string; url: string } | null>(null)
-const signin = new URLSearchParams(location.search).get('signin')
+const provider = computed(() => (sso.value?.enabled ? { name: sso.value.displayName, url: sso.value.loginUrl } : null))
 const turnedAway = ref('')
 const providerUrl = computed(() => {
   const next = `${location.pathname}${location.search}${location.hash}`
   return provider.value ? `${provider.value.url}?next=${encodeURIComponent(next)}` : ''
 })
 onMounted(async () => {
-  if (signin) {
-    const params = new URLSearchParams(location.search)
-    params.delete('signin')
-    history.replaceState(null, '', `${location.pathname}${params.size ? `?${params}` : ''}${location.hash}`)
-  }
-  provider.value = (await authApi.methods().catch(() => ({}) as { oidc?: { name: string; url: string } })).oidc ?? null
+  const signin = takeFlag('signin')
+  await loadSso()
   if (signin && provider.value) turnedAway.value = t(signin === 'not-linked' ? 'auth.notLinked' : 'auth.signInFailed', { name: provider.value.name })
 })
 
@@ -115,7 +111,7 @@ const field = 'mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2 te
         <div class="my-4 flex items-center gap-3 text-xs text-ink-faint">
           <span class="h-px flex-1 bg-line"></span>{{ t('auth.or') }}<span class="h-px flex-1 bg-line"></span>
         </div>
-        <a :href="providerUrl" class="w-full whitespace-normal text-center" :class="greyButton">{{ t('auth.signInWith', { name: provider.name }) }}</a>
+        <a :href="providerUrl" class="w-full max-w-full whitespace-normal! text-center" :class="greyButton">{{ t('auth.continueWith', { name: provider.name }) }}</a>
       </template>
     </form>
   </div>

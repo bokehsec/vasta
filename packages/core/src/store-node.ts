@@ -275,31 +275,35 @@ export class NodeStore extends Store {
     this.db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(now)
   }
 
-  // Identities from an identity provider (OpenID Connect), linked to a user by an operator.
+  // People signed in through an identity provider (OpenID Connect): each links their own account.
 
-  /** The user an identity provider's person (issuer + subject) is linked to. */
-  findUserByIdentity(issuer: string, subject: string): User | undefined {
+  /** The user an identity provider's person (issuer + subject) is connected to. */
+  findOidcUser(issuer: string, subject: string): User | undefined {
     const row = this.db
-      .prepare('SELECT u.* FROM users u JOIN user_identities i ON i.user_id = u.id WHERE i.issuer = ? AND i.subject = ?')
+      .prepare('SELECT u.* FROM users u JOIN oidc_users o ON o.user_id = u.id WHERE o.issuer = ? AND o.subject = ?')
       .get(issuer, subject) as Row | undefined
     return row ? rowToUser(row) : undefined
   }
 
-  /** Link an identity to a user; throws when it is already linked (to anyone). */
-  linkIdentity(identity: { issuer: string; subject: string; userId: Id; createdAt: string }) {
-    this.db
-      .prepare('INSERT INTO user_identities (issuer, subject, user_id, created_at) VALUES (?, ?, ?, ?)')
-      .run(identity.issuer, identity.subject, identity.userId, identity.createdAt)
+  /** The subject a user is connected as at a provider. */
+  oidcSubject(userId: Id, issuer: string): string | undefined {
+    const row = this.db.prepare('SELECT subject FROM oidc_users WHERE user_id = ? AND issuer = ?').get(userId, issuer) as Row | undefined
+    return row ? (row.subject as string) : undefined
   }
 
-  /** Unlink all of a user's identities; returns how many there were. */
-  unlinkIdentities(userId: Id): number {
-    return Number(this.db.prepare('DELETE FROM user_identities WHERE user_id = ?').run(userId).changes)
+  /** Whether a user is connected at any provider. */
+  hasOidcUser(userId: Id): boolean {
+    return !!this.db.prepare('SELECT 1 FROM oidc_users WHERE user_id = ?').get(userId)
   }
 
-  listIdentities(userId: Id): { issuer: string; subject: string; createdAt: string }[] {
-    const rows = this.db.prepare('SELECT * FROM user_identities WHERE user_id = ? ORDER BY created_at, rowid').all(userId) as Row[]
-    return rows.map((row) => ({ issuer: row.issuer as string, subject: row.subject as string, createdAt: row.created_at as string }))
+  /** Connect a user to a provider's person; throws when that person or that user already has a link at the provider. */
+  linkOidcUser(link: { issuer: string; subject: string; userId: Id; createdAt: string }) {
+    this.db.prepare('INSERT INTO oidc_users (issuer, subject, user_id, created_at) VALUES (?, ?, ?, ?)').run(link.issuer, link.subject, link.userId, link.createdAt)
+  }
+
+  /** Disconnect a user from a provider; whether there was a link. */
+  unlinkOidcUser(userId: Id, issuer: string): boolean {
+    return Number(this.db.prepare('DELETE FROM oidc_users WHERE user_id = ? AND issuer = ?').run(userId, issuer).changes) > 0
   }
 
   putToken(token: ApiToken, hash: string) {

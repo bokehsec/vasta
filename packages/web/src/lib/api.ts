@@ -316,6 +316,9 @@ export interface ProfileInput {
   home?: { spaceId: Id; objectId: Id | null }
 }
 
+/** Sign-in through an identity provider (server/src/oidc.ts); only `enabled` is there when the server has none. */
+export type OidcStatus = { enabled: false } | { enabled: true; displayName: string; issuer: string; callbackUrl: string; loginUrl: string; publicUrl: string; linked: boolean }
+
 export const authApi = {
   /**
    * The logged-in user, or null; `noUsers` tells that no account exists yet. `replica` is false
@@ -329,8 +332,12 @@ export const authApi = {
     return { user: (await response.json()) as User, replica }
   },
   login: (username: string, password: string) => request<User>('POST', '/api/auth/login', { username, password }),
-  /** Ways to sign in besides the password: an identity provider's button, when the server has one. */
-  methods: () => request<{ oidc?: { name: string; url: string } }>('GET', '/api/auth/methods'),
+  /** Whether the server has an identity provider to sign in with, and whether the signed-in person has connected their account to it. */
+  oidcStatus: () => request<OidcStatus>('GET', '/api/auth/oidc/status'),
+  /** Start connecting the signed-in person's account to the provider: the address to go to there. */
+  oidcLink: () => request<{ url: string }>('POST', '/api/auth/oidc/link'),
+  /** Disconnect the signed-in person's account from the provider. */
+  oidcUnlink: () => request<void>('DELETE', '/api/auth/oidc/link'),
   /** The first account on a server that has none, with the setup code from the server's log. */
   setup: (data: { code: string; username: string; name: string; password: string; timeZone: string }) => request<User>('POST', '/api/auth/setup', data),
   /** What an invite link is (without logging in); fails when it is not valid any more. */

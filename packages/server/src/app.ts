@@ -67,7 +67,7 @@ import { ChangeFeed, type DesktopListeners } from './events.ts'
 import { listInbox, setCaptureDone } from './inbox.ts'
 import { handleMcp } from './mcp.ts'
 import { NotificationService } from './notifications.ts'
-import { OidcService, cleanNext } from './oidc.ts'
+import { OidcError, OidcService, cleanNext } from './oidc.ts'
 import { openApi } from './openapi.ts'
 import { MAX_PULL_LIMIT, MAX_PUSH_CHANGES, MAX_TEXT_OBJECTS, pull, push, textUpdates, type SyncChange } from './sync.ts'
 import { buildExport, zipExport } from './export.ts'
@@ -116,7 +116,7 @@ export interface AppOptions {
    * user in, making the first account if there is none (docs/desktop.md).
    */
   localKey?: string
-  /** Sign-in through an identity provider (VASTA_OIDC_*); without it the routes under /api/auth/oidc answer 404. */
+  /** Sign-in through an identity provider (OIDC_*); without it the routes under /api/auth/oidc answer 404, except its status. */
   oidc?: OidcService
 }
 
@@ -362,8 +362,14 @@ export function createApp({ store, media, now = () => new Date().toISOString(), 
     return c.redirect(target)
   })
 
-  // Sign-in methods besides the password, for the login screen.
-  authApi.get('/methods', (c) => c.json(oidc ? { oidc: { name: oidc.name, url: oidc.startUrl } } : {}))
+  // Sign in with an identity provider (docs/accounts.md): whether the server has one, for the login
+  // screen and Settings; with `linked` saying whether whoever asks has connected their account.
+  authApi.get('/oidc/status', (c) => {
+    c.header('cache-control', 'no-store')
+    if (!oidc) return c.json({ enabled: false })
+    const auth = identify(c)
+    return c.json({ enabled: true, displayName: oidc.name, issuer: oidc.issuer, callbackUrl: oidc.redirectUri, loginUrl: oidc.loginUrl, publicUrl: oidc.publicUrl, linked: !!auth && users.oidcConnected(auth.user.id, oidc.issuer) })
+  })
 
   if (oidc) {
     /** Whether the request reached the public address the provider sends people back to (cookies belong to a site). */
@@ -374,23 +380,52 @@ export function createApp({ store, media, now = () => new Date().toISOString(), 
     }
     const oidcCookie = (c: Context) => (isHttps(c) ? HOST_OIDC_COOKIE : OIDC_COOKIE)
     const dropOidcCookie = (c: Context) => deleteCookie(c, oidcCookie(c), { path: '/', secure: isHttps(c) })
-    const failed = (c: Context, why: string) => {
-      console.warn(`OpenID Connect sign-in failed: ${why}`)
-      return c.redirect('/?signin=failed')
+    const bindBrowser = (c: Context, binding: string) => setCookie(c, oidcCookie(c), binding, { path: '/', httpOnly: true, sameSite: 'Lax', secure: isHttps(c), maxAge: 600 })
+    /** Connecting an account ends in Settings, with how it went in the address (the page shows it, then removes it). */
+    const connected = (c: Context, result: 'connected' | 'taken' | 'failed') => c.redirect(`/settings?oidc=${result}#oidc`)
+    const failed = (c: Context, why: string, connecting = false) => {
+      console.warn(`OpenID Connect ${connecting ? 'connecting an account' : 'sign-in'} failed: ${why}`)
+      return connecting ? connected(c, 'failed') : c.redirect('/?signin=failed')
     }
+    /** Only the browser session of a person, not a token: connecting is that person's own act. */
+    const sessionAuth = requireAuth((auth) => !!auth.sessionId, 'log in first')
 
-    authApi.get('/oidc/start', async (c) => {
+    authApi.get('/oidc/login', async (c) => {
       c.header('cache-control', 'no-store')
       const next = cleanNext(c.req.query('next'))
-      if (!atPublicUrl(c) && c.req.query('at') !== '1') return c.redirect(`${oidc.startUrl}?next=${encodeURIComponent(next)}&at=1`)
+      if (!atPublicUrl(c) && c.req.query('at') !== '1') return c.redirect(`${oidc.loginUrl}?next=${encodeURIComponent(next)}&at=1`)
       let started
       try {
         started = await oidc.start(next)
       } catch (error) {
         return failed(c, error instanceof Error ? error.message : 'could not start')
       }
-      setCookie(c, oidcCookie(c), started.binding, { path: '/', httpOnly: true, sameSite: 'Lax', secure: isHttps(c), maxAge: 600 })
+      bindBrowser(c, started.binding)
       return c.redirect(started.url)
+    })
+
+    // Settings › Single Sign-On: the signed-in person connects their own account. The answer is the
+    // provider's address for the browser to go to; the callback below finishes it.
+    authApi.post('/oidc/link', sessionAuth, async (c) => {
+      c.header('cache-control', 'no-store')
+      const auth = c.get('auth')
+      // The session cookie and the provider's return must be on the same site.
+      if (!atPublicUrl(c)) return c.json({ error: `open Vasta at ${oidc.publicUrl} to connect` }, 409)
+      if (users.oidcConnected(auth.user.id, oidc.issuer)) return c.json({ error: 'this account is already connected' }, 409)
+      let started
+      try {
+        started = await oidc.start('/settings', { userId: auth.user.id, sessionId: auth.sessionId! })
+      } catch (error) {
+        console.warn(`OpenID Connect connecting an account failed: ${error instanceof Error ? error.message : 'could not start'}`)
+        return c.json({ error: 'the identity provider could not be reached' }, 502)
+      }
+      bindBrowser(c, started.binding)
+      return c.json({ url: started.url })
+    })
+
+    authApi.delete('/oidc/link', sessionAuth, (c) => {
+      users.unlinkOidc(c.get('auth').user.id, oidc.issuer)
+      return c.body(null, 204)
     })
 
     authApi.get('/oidc/callback', async (c) => {
@@ -398,19 +433,26 @@ export function createApp({ store, media, now = () => new Date().toISOString(), 
       const binding = getCookie(c, oidcCookie(c))
       dropOidcCookie(c)
       const { state, code, iss, error } = c.req.query()
-      if (error) return failed(c, `the provider answered with an error (${error.slice(0, 40).replace(/[^\w .-]/g, '')})`)
-      if (!state || !code) return failed(c, 'the provider’s answer has no state or code')
+      if (error) return failed(c, `the provider answered with an error (${error.slice(0, 40).replace(/[^\w .-]/g, '')})`, oidc.cancel(state, binding))
+      if (!state || !code) return failed(c, 'the provider’s answer has no state or code', oidc.cancel(state, binding))
       let identity
       try {
         identity = await oidc.finish({ state, code, iss, binding })
       } catch (problem) {
-        return failed(c, problem instanceof Error ? problem.message : 'could not finish')
+        return failed(c, problem instanceof Error ? problem.message : 'could not finish', problem instanceof OidcError && problem.connecting)
       }
-      // Only a link an operator made says who this is: no account is found by name or made here.
-      const user = users.userForIdentity(identity.issuer, identity.subject)
+      if (identity.link) {
+        // Connecting an account: only from the very session that started it, and it changes no session.
+        const auth = identify(c)
+        if (!auth?.sessionId || auth.sessionId !== identity.link.sessionId || auth.user.id !== identity.link.userId) return failed(c, 'the session that finished connecting is not the one that started it', true)
+        const result = users.linkOidc(auth.user.id, identity.issuer, identity.subject)
+        if (result !== 'linked') console.warn(`OpenID Connect connecting an account refused: ${result === 'taken' ? 'that provider account is connected to another account' : 'the account is already connected'}`)
+        return connected(c, result === 'linked' ? 'connected' : result === 'taken' ? 'taken' : 'failed')
+      }
+      // Only a connection someone made says who this is: no account is found by name or made here.
+      const user = users.userForOidc(identity.issuer, identity.subject)
       if (!user) {
-        // The subject is what `user identity` takes, and no secret: logged so an operator can link it.
-        console.warn(`OpenID Connect sign-in refused: subject ${identity.subject.replace(/[^\w.:@|-]/g, '?')} is not linked to an account (pnpm vasta user identity)`)
+        console.warn('OpenID Connect sign-in refused: that provider account is not connected to an account')
         return c.redirect('/?signin=not-linked')
       }
       const { secret, expiresAt } = users.startSession(user.id, c.req.header('user-agent'))

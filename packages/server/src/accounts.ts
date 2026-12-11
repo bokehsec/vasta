@@ -497,24 +497,35 @@ export class AccountService {
     return { user, sessionId: id }
   }
 
-  // Identity providers (OpenID Connect): a sign-in belongs to an account only through a link an
-  // operator made here. Names and email addresses never decide it, and signing in makes no accounts.
+  // Identity providers (OpenID Connect): a sign-in belongs to an account only through a link its own
+  // person made while signed in (Settings). Names and email addresses never decide it, and signing
+  // in makes no accounts.
 
-  /** The user an identity provider's person is linked to, if anyone. */
-  userForIdentity(issuer: string, subject: string): User | undefined {
-    return this.store.findUserByIdentity(issuer, subject)
+  /** The user an identity provider's person is connected to, if anyone. */
+  userForOidc(issuer: string, subject: string): User | undefined {
+    return this.store.findOidcUser(issuer, subject)
   }
 
-  /** Link an identity to a user; an identity belongs to one user only. */
-  linkIdentity(userId: Id, issuer: string, subject: string) {
-    const owner = this.store.findUserByIdentity(issuer, subject)
-    if (owner && owner.id !== userId) throw new AccountError(`that identity is already linked to ${owner.username}`)
-    if (!owner) this.store.linkIdentity({ issuer, subject, userId, createdAt: this.now() })
+  /** Whether the user is connected at this provider. */
+  oidcConnected(userId: Id, issuer: string): boolean {
+    return this.store.oidcSubject(userId, issuer) !== undefined
   }
 
-  /** Unlink all of a user's identities; how many there were. */
-  unlinkIdentities(userId: Id): number {
-    return this.store.unlinkIdentities(userId)
+  /**
+   * Connect a user to a provider's person. A person already connected to another user is never
+   * moved ('taken'); a user already connected as someone else stays so ('connected-already').
+   */
+  linkOidc(userId: Id, issuer: string, subject: string): 'linked' | 'taken' | 'connected-already' {
+    const owner = this.store.findOidcUser(issuer, subject)
+    if (owner) return owner.id === userId ? 'linked' : 'taken'
+    if (this.store.oidcSubject(userId, issuer) !== undefined) return 'connected-already'
+    this.store.linkOidcUser({ issuer, subject, userId, createdAt: this.now() })
+    return 'linked'
+  }
+
+  /** Disconnect a user from the provider; whether they were connected. */
+  unlinkOidc(userId: Id, issuer: string): boolean {
+    return this.store.unlinkOidcUser(userId, issuer)
   }
 
   endSession(secret: string) {

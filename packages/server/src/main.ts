@@ -23,13 +23,13 @@
 //   VASTA_LOCAL_KEY       set by the desktop app running this server for its own user: the key it
 //                         logs in with (/api/auth/local); the server also stops when its stdin closes,
 //                         so it never outlives the app (docs/desktop.md)
-//   VASTA_OIDC_ISSUER     sign in with an identity provider (OpenID Connect, e.g. Pocket ID): its address,
-//                         with VASTA_OIDC_CLIENT_ID, VASTA_OIDC_CLIENT_SECRET_FILE (a file holding the
-//                         secret; or VASTA_OIDC_CLIENT_SECRET), VASTA_OIDC_PUBLIC_URL (this server's
-//                         public address; the provider returns people to
-//                         <it>/api/auth/oidc/callback) and VASTA_OIDC_NAME (button label). All are
-//                         needed; with any missing the feature stays off. Accounts are linked to
-//                         identities with `pnpm vasta user identity` (docs/accounts.md)
+//   OIDC_ISSUER          sign in with an identity provider (OpenID Connect, e.g. Pocket ID): its address,
+//                         with OIDC_CLIENT_ID, OIDC_CLIENT_SECRET_FILE (a file holding the secret; or
+//                         OIDC_CLIENT_SECRET), OIDC_PUBLIC_URL (this server's public address; the
+//                         provider returns people to <it>/api/auth/oidc/callback) and optionally
+//                         OIDC_DISPLAY_NAME (its name on screen). The first four are needed; with any
+//                         missing the feature stays off. People connect their own account in
+//                         Settings › Single Sign-On (docs/accounts.md)
 //   TELEGRAM_BOT_TOKEN    enables the Telegram channel (token from @BotFather)
 //   TELEGRAM_ALLOWED_CHAT_IDS  comma-separated chats the bot listens in (optional; only the first
 //                              value: Settings › Telegram changes the list, kept in the database)

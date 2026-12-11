@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process'
+import { DatabaseSync } from 'node:sqlite'
 import { createHash, createHmac, generateKeyPairSync, sign, constants, type KeyObject } from 'node:crypto'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -7,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NodeMediaStore } from '@vasta/core/media-node'
 import { NodeStore } from '@vasta/core/node'
-import { AccountError, AccountService } from '../src/accounts.ts'
+import { AccountService } from '../src/accounts.ts'
 import { createApp } from '../src/app.ts'
 import { CaptureService } from '../src/capture.ts'
 import { ChangeFeed } from '../src/events.ts'
@@ -138,7 +139,7 @@ function browser(app: ReturnType<typeof setup>['app'], host = 'vasta.example.tes
 
 /** Starts a sign-in and returns what the provider would be shown. */
 async function begin(b: ReturnType<typeof browser>, next = '/page') {
-  const start = await b.request(`/api/auth/oidc/start?next=${encodeURIComponent(next)}`)
+  const start = await b.request(`/api/auth/oidc/login?next=${encodeURIComponent(next)}`)
   expect(start.status).toBe(302)
   return start.headers.get('location')!
 }
@@ -152,7 +153,7 @@ async function signIn(world: ReturnType<typeof setup>, b: ReturnType<typeof brow
 async function withUser() {
   const world = setup()
   const alice = await world.accounts.createUser({ username: 'alice', password: PASSWORD })
-  world.accounts.linkIdentity(alice.id, ISSUER, 'subject-alice')
+  world.accounts.linkOidc(alice.id, ISSUER, 'subject-alice')
   return { ...world, alice }
 }
 
@@ -194,7 +195,7 @@ describe('signing in with an identity provider', () => {
 
   it('keeps the browser-binding cookie out of reach of scripts and other sites', async () => {
     const { app } = await withUser()
-    const start = await app.request('/api/auth/oidc/start', { headers: { host: 'vasta.example.test', 'x-forwarded-proto': 'https' } })
+    const start = await app.request('/api/auth/oidc/login', { headers: { host: 'vasta.example.test', 'x-forwarded-proto': 'https' } })
     const cookie = start.headers.getSetCookie().find((line) => line.startsWith('__Host-vasta_oidc='))!
     expect(cookie).toMatch(/HttpOnly/i)
     expect(cookie).toMatch(/SameSite=Lax/i)
@@ -212,12 +213,13 @@ describe('signing in with an identity provider', () => {
     expect(b.jar.has('vasta_session')).toBe(false)
     expect(b.jar.has('__Host-vasta_oidc')).toBe(false)
     expect(world.store.listUsers().length).toBe(before)
+    expect(world.store.db.prepare('SELECT count(*) AS n FROM oidc_users').get()).toEqual({ n: 1 })
     expect((await b.request('/api/auth/me')).status).toBe(401)
   })
 
   it('does not take the same subject at another provider for the linked one', async () => {
     const world = await withUser()
-    expect(world.accounts.userForIdentity('https://other.example.test', 'subject-alice')).toBeUndefined()
+    expect(world.accounts.userForOidc('https://other.example.test', 'subject-alice')).toBeUndefined()
   })
 
   describe('state and browser binding', () => {
@@ -314,7 +316,7 @@ describe('signing in with an identity provider', () => {
 
     it('fails when the provider names a different issuer in its discovery document', async () => {
       const world = setup({ issuer: 'https://id.other.test' })
-      const start = await browser(world.app).request('/api/auth/oidc/start')
+      const start = await browser(world.app).request('/api/auth/oidc/login')
       expect(start.headers.get('location')).toBe('/?signin=failed')
     })
   })
@@ -392,36 +394,35 @@ describe('signing in with an identity provider', () => {
     it('sends a visit through another address to the public one once', async () => {
       const { app } = await withUser()
       const elsewhere = browser(app, '10.0.1.32:5174')
-      const hop = await elsewhere.request('/api/auth/oidc/start?next=%2Fpage')
+      const hop = await elsewhere.request('/api/auth/oidc/login?next=%2Fpage')
       expect(hop.status).toBe(302)
-      expect(hop.headers.get('location')).toBe(`${PUBLIC_URL}/api/auth/oidc/start?next=%2Fpage&at=1`)
+      expect(hop.headers.get('location')).toBe(`${PUBLIC_URL}/api/auth/oidc/login?next=%2Fpage&at=1`)
       expect(elsewhere.jar.has('__Host-vasta_oidc')).toBe(false)
-      const arrived = await elsewhere.request('/api/auth/oidc/start?next=%2Fpage&at=1')
+      const arrived = await elsewhere.request('/api/auth/oidc/login?next=%2Fpage&at=1')
       expect(arrived.headers.get('location')).toMatch(new RegExp(`^${ISSUER}/authorize\\?`))
       expect(elsewhere.jar.has('__Host-vasta_oidc')).toBe(true)
     })
 
     it('goes straight on at the public address, and honours the forwarded host', async () => {
       const { app } = await withUser()
-      const direct = await app.request('/api/auth/oidc/start', { headers: { host: '127.0.0.1:5174', 'x-forwarded-host': 'vasta.example.test', 'x-forwarded-proto': 'https' } })
+      const direct = await app.request('/api/auth/oidc/login', { headers: { host: '127.0.0.1:5174', 'x-forwarded-host': 'vasta.example.test', 'x-forwarded-proto': 'https' } })
       expect(direct.headers.get('location')).toMatch(new RegExp(`^${ISSUER}/authorize\\?`))
-      const plain = await app.request('/api/auth/oidc/start', { headers: { host: 'vasta.example.test' } })
+      const plain = await app.request('/api/auth/oidc/login', { headers: { host: 'vasta.example.test' } })
       expect(plain.headers.get('location')).toContain('at=1')
     })
   })
 
   describe('without the feature', () => {
-    it('offers no methods and has no routes', async () => {
+    it('says it is off and has no other routes', async () => {
       const { app } = setup({ oidc: false })
       const b = browser(app)
-      expect(await (await b.request('/api/auth/methods')).json()).toEqual({})
-      expect((await b.request('/api/auth/oidc/start')).status).toBe(404)
+      const status = await b.request('/api/auth/oidc/status')
+      expect(status.status).toBe(200)
+      expect(await status.json()).toEqual({ enabled: false })
+      expect((await b.request('/api/auth/oidc/login')).status).toBe(404)
       expect((await b.request('/api/auth/oidc/callback?state=a&code=b')).status).toBe(404)
-    })
-
-    it('lists the method when it is on', async () => {
-      const { app } = await withUser()
-      expect(await (await browser(app).request('/api/auth/methods')).json()).toEqual({ oidc: { name: 'Pocket ID', url: `${PUBLIC_URL}/api/auth/oidc/start` } })
+      expect((await b.request('/api/auth/oidc/link', { method: 'POST', headers: APP })).status).toBe(404)
+      expect((await b.request('/api/auth/oidc/link', { method: 'DELETE', headers: APP })).status).toBe(404)
     })
   })
 
@@ -456,43 +457,369 @@ describe('signing in with an identity provider', () => {
   })
 })
 
-describe('linked identities', () => {
-  it('belong to one account only', async () => {
+describe('connecting an account in Settings', () => {
+  const LINK = '/api/auth/oidc/link'
+  const CALLBACK = '/api/auth/oidc/callback'
+  const SETTINGS = '/settings?oidc='
+
+  async function world() {
+    const w = setup()
+    const alice = await w.accounts.createUser({ username: 'alice', password: PASSWORD })
+    const bob = await w.accounts.createUser({ username: 'bob', password: PASSWORD })
+    return { ...w, alice, bob }
+  }
+  type World = Awaited<ReturnType<typeof world>>
+
+  async function logIn(b: ReturnType<typeof browser>, username: string) {
+    const response = await b.request('/api/auth/login', { method: 'POST', headers: APP, body: JSON.stringify({ username, password: PASSWORD }) })
+    expect(response.status).toBe(200)
+  }
+  /** The signed-in person asks to connect: what the provider would be shown. */
+  async function startLink(b: ReturnType<typeof browser>) {
+    const response = await b.request(LINK, { method: 'POST', headers: APP })
+    expect(response.status).toBe(200)
+    return ((await response.json()) as { url: string }).url
+  }
+  const finish = (w: World, b: ReturnType<typeof browser>, url: string, grant: Grant) => {
+    const { code, state } = w.idp.approve(url, grant)
+    return b.request(`${CALLBACK}?state=${state}&code=${code}`)
+  }
+  const subjectOf = (w: World, subject: string) => w.accounts.userForOidc(ISSUER, subject)?.username
+  const sessionCount = (w: World) => (w.store.db.prepare('SELECT count(*) AS n FROM sessions').get() as { n: number }).n
+  const status = async (b: ReturnType<typeof browser>) => (await (await b.request('/api/auth/oidc/status')).json()) as Record<string, unknown>
+
+  describe('who may start it', () => {
+    it('needs a browser session: nobody signed in is refused', async () => {
+      const w = await world()
+      const response = await browser(w.app).request(LINK, { method: 'POST', headers: APP })
+      expect(response.status).toBe(401)
+      expect(w.idp.calls).toEqual([])
+    })
+
+    it('refuses a bearer token, even one for the whole API', async () => {
+      const w = await world()
+      const { secret } = w.accounts.createToken(w.alice.id, 'script', 'api')
+      const response = await w.app.request(LINK, { method: 'POST', headers: { ...APP, authorization: `Bearer ${secret}` } })
+      expect(response.status).toBe(401)
+      const gone = await w.app.request(LINK, { method: 'DELETE', headers: { ...APP, authorization: `Bearer ${secret}` } })
+      expect(gone.status).toBe(401)
+    })
+
+    it('needs the app header', async () => {
+      const w = await world()
+      const b = browser(w.app)
+      await logIn(b, 'alice')
+      const response = await b.request(LINK, { method: 'POST' })
+      expect(response.status).toBe(403)
+      expect(b.jar.has('__Host-vasta_oidc')).toBe(false)
+    })
+
+    it('is refused for someone already connected', async () => {
+      const w = await world()
+      w.accounts.linkOidc(w.alice.id, ISSUER, 'subject-alice')
+      const b = browser(w.app)
+      await logIn(b, 'alice')
+      const response = await b.request(LINK, { method: 'POST', headers: APP })
+      expect(response.status).toBe(409)
+      expect(b.jar.has('__Host-vasta_oidc')).toBe(false)
+    })
+
+    it('only works at the public address, where the provider sends people back', async () => {
+      const w = await world()
+      const b = browser(w.app, '10.0.1.32:5174')
+      await logIn(b, 'alice')
+      const response = await b.request(LINK, { method: 'POST', headers: APP })
+      expect(response.status).toBe(409)
+      expect(((await response.json()) as { error: string }).error).toContain(PUBLIC_URL)
+    })
+  })
+
+  describe('connecting', () => {
+    it('stores the verified subject for the signed-in person, then signing in with it works', async () => {
+      const w = await world()
+      const b = browser(w.app)
+      await logIn(b, 'alice')
+      const session = b.jar.get('vasta_session')
+      const sessions = sessionCount(w)
+      const url = await startLink(b)
+      const authorize = new URL(url)
+      expect(`${authorize.origin}${authorize.pathname}`).toBe(`${ISSUER}/authorize`)
+      expect(authorize.searchParams.get('redirect_uri')).toBe(`${PUBLIC_URL}/api/auth/oidc/callback`)
+      expect(b.jar.has('__Host-vasta_oidc')).toBe(true)
+      expect(subjectOf(w, 'subject-alice')).toBeUndefined()
+
+      const callback = await finish(w, b, url, { sub: 'subject-alice' })
+      expect(callback.status).toBe(302)
+      expect(callback.headers.get('location')).toBe(`${SETTINGS}connected#oidc`)
+      expect(subjectOf(w, 'subject-alice')).toBe('alice')
+      // It started and changed no session.
+      expect(sessionCount(w)).toBe(sessions)
+      expect(b.jar.get('vasta_session')).toBe(session)
+      expect(b.jar.has('__Host-vasta_oidc')).toBe(false)
+
+      const other = browser(w.app)
+      const signedIn = await signIn(w, other, { sub: 'subject-alice' })
+      expect(signedIn.headers.get('location')).toBe('/page')
+      expect(((await (await other.request('/api/auth/me')).json()) as { id: string }).id).toBe(w.alice.id)
+    })
+
+    it('takes nothing from the name the provider gives', async () => {
+      const w = await world()
+      const b = browser(w.app)
+      await logIn(b, 'alice')
+      const callback = await finish(w, b, await startLink(b), { sub: 'whoever', claims: { preferred_username: 'bob', name: 'Bob', email: 'bob@example.test' } })
+      expect(callback.headers.get('location')).toBe(`${SETTINGS}connected#oidc`)
+      expect(subjectOf(w, 'whoever')).toBe('alice')
+    })
+
+    it('links nothing when the callback arrives with no session', async () => {
+      const w = await world()
+      const b = browser(w.app)
+      await logIn(b, 'alice')
+      const url = await startLink(b)
+      const stranger = browser(w.app)
+      stranger.jar.set('__Host-vasta_oidc', b.jar.get('__Host-vasta_oidc')!)
+      const callback = await finish(w, stranger, url, { sub: 'subject-alice' })
+      expect(callback.headers.get('location')).toBe(`${SETTINGS}failed#oidc`)
+      expect(subjectOf(w, 'subject-alice')).toBeUndefined()
+      expect(stranger.jar.has('vasta_session')).toBe(false)
+      expect(w.store.db.prepare('SELECT count(*) AS n FROM oidc_users').get()).toEqual({ n: 0 })
+    })
+
+    it('links nothing when it arrives with another user’s session, or another session of the same user', async () => {
+      const w = await world()
+      const b = browser(w.app)
+      await logIn(b, 'alice')
+      const first = await startLink(b)
+      const bobs = browser(w.app)
+      await logIn(bobs, 'bob')
+      bobs.jar.set('__Host-vasta_oidc', b.jar.get('__Host-vasta_oidc')!)
+      expect((await finish(w, bobs, first, { sub: 'subject-alice' })).headers.get('location')).toBe(`${SETTINGS}failed#oidc`)
+
+      const second = await startLink(b)
+      const again = browser(w.app)
+      await logIn(again, 'alice')
+      again.jar.set('__Host-vasta_oidc', b.jar.get('__Host-vasta_oidc')!)
+      expect((await finish(w, again, second, { sub: 'subject-alice' })).headers.get('location')).toBe(`${SETTINGS}failed#oidc`)
+
+      expect(subjectOf(w, 'subject-alice')).toBeUndefined()
+      expect(w.store.db.prepare('SELECT count(*) AS n FROM oidc_users').get()).toEqual({ n: 0 })
+    })
+
+    it('refuses a subject already connected to another user, and it stays with the first', async () => {
+      const w = await world()
+      w.accounts.linkOidc(w.alice.id, ISSUER, 'subject-alice')
+      const b = browser(w.app)
+      await logIn(b, 'bob')
+      const callback = await finish(w, b, await startLink(b), { sub: 'subject-alice' })
+      expect(callback.headers.get('location')).toBe(`${SETTINGS}taken#oidc`)
+      expect(subjectOf(w, 'subject-alice')).toBe('alice')
+      expect(w.accounts.oidcConnected(w.bob.id, ISSUER)).toBe(false)
+    })
+
+    it('fails, linking nothing, when the provider says no or the token is bad', async () => {
+      const w = await world()
+      vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const b = browser(w.app)
+      await logIn(b, 'alice')
+      const denied = new URL(await startLink(b)).searchParams.get('state')
+      const answer = await b.request(`${CALLBACK}?error=access_denied&state=${denied}`)
+      expect(answer.headers.get('location')).toBe(`${SETTINGS}failed#oidc`)
+      expect((await finish(w, b, await startLink(b), { sub: 'subject-alice', signing: 'badsignature' })).headers.get('location')).toBe(`${SETTINGS}failed#oidc`)
+      expect((await finish(w, b, await startLink(b), { sub: 'subject-alice', claims: { nonce: 'wrong' } })).headers.get('location')).toBe(`${SETTINGS}failed#oidc`)
+      expect(subjectOf(w, 'subject-alice')).toBeUndefined()
+      // And the person is still signed in and can try again.
+      expect((await finish(w, b, await startLink(b), { sub: 'subject-alice' })).headers.get('location')).toBe(`${SETTINGS}connected#oidc`)
+    })
+
+    it('refuses a second person for an account connected in the meantime', async () => {
+      const w = await world()
+      const b = browser(w.app)
+      await logIn(b, 'alice')
+      const url = await startLink(b)
+      w.accounts.linkOidc(w.alice.id, ISSUER, 'another-subject')
+      vi.spyOn(console, 'warn').mockImplementation(() => {})
+      expect((await finish(w, b, url, { sub: 'subject-alice' })).headers.get('location')).toBe(`${SETTINGS}failed#oidc`)
+      expect(subjectOf(w, 'subject-alice')).toBeUndefined()
+      expect(subjectOf(w, 'another-subject')).toBe('alice')
+    })
+
+    it('is a round trip of its own: a sign-in never links, even for someone signed in', async () => {
+      const w = await world()
+      const b = browser(w.app)
+      await logIn(b, 'alice')
+      const callback = await signIn(w, b, { sub: 'subject-new' })
+      expect(callback.headers.get('location')).toBe('/?signin=not-linked')
+      expect(subjectOf(w, 'subject-new')).toBeUndefined()
+      expect(w.store.db.prepare('SELECT count(*) AS n FROM oidc_users').get()).toEqual({ n: 0 })
+    })
+  })
+
+  describe('disconnecting', () => {
+    it('removes the link, and signing in with it is then refused', async () => {
+      const w = await world()
+      const b = browser(w.app)
+      await logIn(b, 'alice')
+      await finish(w, b, await startLink(b), { sub: 'subject-alice' })
+      expect(await status(b)).toMatchObject({ linked: true })
+
+      expect((await b.request(LINK, { method: 'DELETE' })).status).toBe(403)
+      expect(subjectOf(w, 'subject-alice')).toBe('alice')
+      expect((await b.request(LINK, { method: 'DELETE', headers: APP })).status).toBe(204)
+      expect(subjectOf(w, 'subject-alice')).toBeUndefined()
+      expect(await status(b)).toMatchObject({ linked: false })
+      // Their password still works.
+      expect((await b.request('/api/auth/me')).status).toBe(200)
+
+      const other = browser(w.app)
+      expect((await signIn(w, other, { sub: 'subject-alice' })).headers.get('location')).toBe('/?signin=not-linked')
+      expect(other.jar.has('vasta_session')).toBe(false)
+    })
+
+    it('needs a session of its own, and only ever removes the caller’s link', async () => {
+      const w = await world()
+      w.accounts.linkOidc(w.alice.id, ISSUER, 'subject-alice')
+      expect((await browser(w.app).request(LINK, { method: 'DELETE', headers: APP })).status).toBe(401)
+      const b = browser(w.app)
+      await logIn(b, 'bob')
+      expect((await b.request(LINK, { method: 'DELETE', headers: APP })).status).toBe(204)
+      expect(subjectOf(w, 'subject-alice')).toBe('alice')
+    })
+  })
+
+  describe('the status', () => {
+    it('describes the provider to anyone, and says nothing is connected when nobody is signed in', async () => {
+      const w = await world()
+      const response = await browser(w.app).request('/api/auth/oidc/status')
+      expect(response.status).toBe(200)
+      expect(await response.json()).toEqual({
+        enabled: true,
+        displayName: 'Pocket ID',
+        issuer: ISSUER,
+        callbackUrl: `${PUBLIC_URL}/api/auth/oidc/callback`,
+        loginUrl: `${PUBLIC_URL}/api/auth/oidc/login`,
+        publicUrl: PUBLIC_URL,
+        linked: false,
+      })
+    })
+
+    it('says whether the signed-in person is connected', async () => {
+      const w = await world()
+      w.accounts.linkOidc(w.alice.id, ISSUER, 'subject-alice')
+      const alice = browser(w.app)
+      await logIn(alice, 'alice')
+      expect(await status(alice)).toMatchObject({ enabled: true, linked: true })
+      const bob = browser(w.app)
+      await logIn(bob, 'bob')
+      expect(await status(bob)).toMatchObject({ enabled: true, linked: false })
+    })
+
+    it('answers a bearer token for its own account too', async () => {
+      const w = await world()
+      w.accounts.linkOidc(w.alice.id, ISSUER, 'subject-alice')
+      const { secret } = w.accounts.createToken(w.alice.id, 'script', 'api')
+      const response = await w.app.request('/api/auth/oidc/status', { headers: { authorization: `Bearer ${secret}` } })
+      expect(await response.json()).toMatchObject({ linked: true })
+    })
+  })
+})
+
+describe('connected accounts', () => {
+  it('belong to one account only, and a person has one per provider', async () => {
     const { accounts, store } = setup()
     const alice = await accounts.createUser({ username: 'alice', password: PASSWORD })
     const bob = await accounts.createUser({ username: 'bob', password: PASSWORD })
-    accounts.linkIdentity(alice.id, ISSUER, 'subject-1')
-    accounts.linkIdentity(alice.id, ISSUER, 'subject-1')
-    expect(store.listIdentities(alice.id)).toHaveLength(1)
-    expect(() => accounts.linkIdentity(bob.id, ISSUER, 'subject-1')).toThrow(AccountError)
-    expect(() => accounts.linkIdentity(bob.id, ISSUER, 'subject-1')).toThrow(/alice/)
-    expect(accounts.userForIdentity(ISSUER, 'subject-1')?.id).toBe(alice.id)
-    accounts.linkIdentity(bob.id, ISSUER, 'subject-2')
-    expect(accounts.unlinkIdentities(alice.id)).toBe(1)
-    expect(accounts.userForIdentity(ISSUER, 'subject-1')).toBeUndefined()
-    expect(accounts.userForIdentity(ISSUER, 'subject-2')?.id).toBe(bob.id)
+    expect(accounts.linkOidc(alice.id, ISSUER, 'subject-1')).toBe('linked')
+    expect(accounts.linkOidc(alice.id, ISSUER, 'subject-1')).toBe('linked')
+    expect(store.db.prepare('SELECT count(*) AS n FROM oidc_users').get()).toEqual({ n: 1 })
+    expect(accounts.linkOidc(bob.id, ISSUER, 'subject-1')).toBe('taken')
+    expect(accounts.userForOidc(ISSUER, 'subject-1')?.id).toBe(alice.id)
+    // Never matched by name: the same subject at another provider is somebody else.
+    expect(accounts.userForOidc('https://other.example.test', 'subject-1')).toBeUndefined()
+    // Alice cannot connect as a second person at this provider, but can at another one.
+    expect(accounts.linkOidc(alice.id, ISSUER, 'subject-2')).toBe('connected-already')
+    expect(accounts.linkOidc(alice.id, 'https://other.example.test', 'subject-2')).toBe('linked')
+    expect(accounts.linkOidc(bob.id, ISSUER, 'subject-3')).toBe('linked')
+    expect(accounts.unlinkOidc(alice.id, ISSUER)).toBe(true)
+    expect(accounts.unlinkOidc(alice.id, ISSUER)).toBe(false)
+    expect(accounts.userForOidc(ISSUER, 'subject-1')).toBeUndefined()
+    expect(accounts.userForOidc(ISSUER, 'subject-3')?.id).toBe(bob.id)
   })
 
   it('go away with their account', async () => {
     const { accounts, store } = setup()
     const alice = await accounts.createUser({ username: 'alice', password: PASSWORD })
-    accounts.linkIdentity(alice.id, ISSUER, 'subject-1')
+    accounts.linkOidc(alice.id, ISSUER, 'subject-1')
     store.deleteUser(alice.id)
-    expect(accounts.userForIdentity(ISSUER, 'subject-1')).toBeUndefined()
-    expect(store.db.prepare('SELECT count(*) AS n FROM user_identities').get()).toEqual({ n: 0 })
+    expect(accounts.userForOidc(ISSUER, 'subject-1')).toBeUndefined()
+    expect(store.db.prepare('SELECT count(*) AS n FROM oidc_users').get()).toEqual({ n: 0 })
+  })
+
+  describe('from the table of the first version (user_identities)', () => {
+    const at = '2026-10-18T12:00:00.000Z'
+    const reopen = (rows: [issuer: string, subject: string, userId: string, createdAt: string][]) => {
+      const file = path.join(mkdtempSync(path.join(tmpdir(), 'vasta-oidc-db-')), 'vasta.db')
+      const first = new NodeStore(file)
+      for (const username of ['alice', 'bob']) first.putUser({ id: username, username, name: username, createdAt: at }, 'scrypt$1024$8$1$AA==$AA==')
+      first.close()
+      const raw = new DatabaseSync(file)
+      raw.exec('DROP TABLE oidc_users')
+      raw.exec('CREATE TABLE user_identities (issuer TEXT NOT NULL, subject TEXT NOT NULL, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, created_at TEXT NOT NULL, PRIMARY KEY (issuer, subject))')
+      raw.exec('CREATE INDEX user_identities_user ON user_identities(user_id)')
+      const insert = raw.prepare('INSERT INTO user_identities (issuer, subject, user_id, created_at) VALUES (?, ?, ?, ?)')
+      for (const row of rows) insert.run(...row)
+      raw.close()
+      return { file, store: new NodeStore(file) }
+    }
+    const tables = (store: NodeStore) => (store.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[]).map((row) => row.name)
+
+    it('are copied to oidc_users at start-up, and the old table is dropped', () => {
+      const { file, store } = reopen([[ISSUER, 'subject-alice', 'alice', at]])
+      expect(tables(store)).not.toContain('user_identities')
+      expect(store.db.prepare('SELECT issuer, subject, user_id, created_at FROM oidc_users').all()).toEqual([{ issuer: ISSUER, subject: 'subject-alice', user_id: 'alice', created_at: at }])
+      expect(store.findOidcUser(ISSUER, 'subject-alice')?.username).toBe('alice')
+      store.close()
+      // Opening it again changes nothing.
+      const again = new NodeStore(file)
+      expect(again.db.prepare('SELECT count(*) AS n FROM oidc_users').get()).toEqual({ n: 1 })
+      again.close()
+    })
+
+    it('keep the oldest where a person had several at one provider, and ignore repeats', () => {
+      const { store } = reopen([
+        [ISSUER, 'second', 'alice', '2026-10-19T12:00:00.000Z'],
+        [ISSUER, 'first', 'alice', at],
+        [ISSUER, 'bobs', 'bob', at],
+        ['https://other.example.test', 'elsewhere', 'alice', at],
+      ])
+      const rows = store.db.prepare('SELECT issuer, subject, user_id FROM oidc_users ORDER BY subject').all()
+      expect(rows).toEqual([
+        { issuer: ISSUER, subject: 'bobs', user_id: 'bob' },
+        { issuer: 'https://other.example.test', subject: 'elsewhere', user_id: 'alice' },
+        { issuer: ISSUER, subject: 'first', user_id: 'alice' },
+      ])
+      expect(tables(store)).not.toContain('user_identities')
+      store.close()
+    })
+
+    it('leave a fresh database alone', () => {
+      const store = new NodeStore(':memory:')
+      expect(tables(store)).toContain('oidc_users')
+      expect(tables(store)).not.toContain('user_identities')
+    })
   })
 })
 
 describe('the settings', () => {
-  const full = { VASTA_OIDC_ISSUER: ISSUER, VASTA_OIDC_CLIENT_ID: CLIENT_ID, VASTA_OIDC_CLIENT_SECRET_FILE: '/run/secrets/oidc', VASTA_OIDC_PUBLIC_URL: `${PUBLIC_URL}/` }
+  const full = { OIDC_ISSUER: ISSUER, OIDC_CLIENT_ID: CLIENT_ID, OIDC_CLIENT_SECRET_FILE: '/run/secrets/oidc', OIDC_PUBLIC_URL: `${PUBLIC_URL}/` }
 
   it('turns on with everything set, reading the secret from its file', () => {
     const read = vi.fn(() => `${CLIENT_SECRET}\n`)
-    const oidc = oidcFromEnv({ ...full, VASTA_OIDC_NAME: 'Pocket ID' }, { read })
+    const oidc = oidcFromEnv({ ...full, OIDC_DISPLAY_NAME: 'Pocket ID' }, { read })
     expect(oidc?.name).toBe('Pocket ID')
     expect(oidc?.redirectUri).toBe(`${PUBLIC_URL}/api/auth/oidc/callback`)
     expect(read).toHaveBeenCalledWith('/run/secrets/oidc')
-    expect(oidcFromEnv({ ...full, VASTA_OIDC_CLIENT_SECRET_FILE: undefined, VASTA_OIDC_CLIENT_SECRET: CLIENT_SECRET })?.name).toBe('OpenID Connect')
+    expect(oidcFromEnv({ ...full, OIDC_CLIENT_SECRET_FILE: undefined, OIDC_CLIENT_SECRET: CLIENT_SECRET })?.name).toBe('OpenID Connect')
   })
 
   it('stays off without a word when nothing is set', () => {
@@ -504,45 +831,39 @@ describe('the settings', () => {
 
   it('stays off with one warning when partly set or unreadable, never showing the secret', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    expect(oidcFromEnv({ VASTA_OIDC_ISSUER: ISSUER, VASTA_OIDC_CLIENT_SECRET: CLIENT_SECRET })).toBeUndefined()
+    expect(oidcFromEnv({ OIDC_ISSUER: ISSUER, OIDC_CLIENT_SECRET: CLIENT_SECRET })).toBeUndefined()
     expect(warn).toHaveBeenCalledTimes(1)
-    expect(String(warn.mock.calls[0]![0])).toMatch(/VASTA_OIDC_CLIENT_ID, VASTA_OIDC_PUBLIC_URL/)
+    expect(String(warn.mock.calls[0]![0])).toMatch(/OIDC_CLIENT_ID, OIDC_PUBLIC_URL/)
     expect(String(warn.mock.calls[0]![0])).not.toContain(CLIENT_SECRET)
     expect(oidcFromEnv(full, { read: () => { throw new Error('ENOENT') } })).toBeUndefined()
     expect(oidcFromEnv(full, { read: () => ' \n' })).toBeUndefined()
-    expect(oidcFromEnv({ ...full, VASTA_OIDC_ISSUER: 'not an address' }, { read: () => CLIENT_SECRET })).toBeUndefined()
+    expect(oidcFromEnv({ ...full, OIDC_ISSUER: 'not an address' }, { read: () => CLIENT_SECRET })).toBeUndefined()
     expect(warn).toHaveBeenCalledTimes(4)
     warn.mockRestore()
   })
 })
 
-describe('pnpm vasta user identity', () => {
+describe('pnpm vasta user list', () => {
   const cli = fileURLToPath(new URL('../src/cli.ts', import.meta.url))
   const at = '2026-10-18T12:00:00.000Z'
 
-  // Each command is a process of its own, which takes a second or so on a busy machine.
-  it('links, lists, refuses a second owner and unlinks', { timeout: 60_000 }, () => {
+  it('marks the accounts connected to single sign-on, and has no command to connect one', { timeout: 60_000 }, () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'vasta-cli-'))
     const store = new NodeStore(path.join(dir, 'vasta.db'))
     for (const username of ['alice', 'bob']) store.putUser({ id: username, username, name: username, createdAt: at }, 'scrypt$1024$8$1$AA==$AA==')
+    store.linkOidcUser({ issuer: ISSUER, subject: 'sub-1', userId: 'alice', createdAt: at })
     store.close()
     const run = (...args: string[]) => {
       try {
-        return { code: 0, out: execFileSync(process.execPath, ['--no-warnings', cli, ...args], { env: { ...process.env, VASTA_DATA: dir, VASTA_OIDC_ISSUER: '' }, encoding: 'utf8', stdio: 'pipe' }) }
+        return { code: 0, out: execFileSync(process.execPath, ['--no-warnings', cli, ...args], { env: { ...process.env, VASTA_DATA: dir }, encoding: 'utf8', stdio: 'pipe' }) }
       } catch (error) {
         const failed = error as { status: number; stderr: string }
         return { code: failed.status, out: failed.stderr }
       }
     }
-    expect(run('user', 'identity', 'alice', 'sub-1').out).toMatch(/--issuer/)
-    expect(run('user', 'identity', 'alice', 'sub-1', '--issuer', ISSUER)).toMatchObject({ code: 0 })
-    expect(run('user', 'identity', 'bob', 'sub-1', '--issuer', ISSUER)).toMatchObject({ code: 1, out: expect.stringMatching(/already linked to alice/) })
-    expect(run('user', 'identity', 'nobody', 'sub-1', '--issuer', ISSUER).code).toBe(1)
     const listed = run('user', 'list').out
-    expect(listed).toMatch(/alice.*OpenID Connect linked/)
-    expect(listed).not.toMatch(/bob.*OpenID Connect linked/)
-    expect(run('user', 'identity', 'alice', '--remove').out).toMatch(/Unlinked the identity of alice/)
-    expect(run('user', 'list').out).not.toMatch(/OpenID Connect linked/)
-    expect(run('user', 'identity', 'bob', 'sub-1', '--issuer', ISSUER).code).toBe(0)
+    expect(listed).toMatch(/alice.*single sign-on connected/)
+    expect(listed).not.toMatch(/bob.*single sign-on connected/)
+    expect(run('user', 'identity', 'bob', 'sub-2').code).not.toBe(0)
   })
 })

@@ -276,6 +276,7 @@ export class Store {
     }
     this.db.exec(ADDED_INDEXES_SQL)
     this.linkSearchRows()
+    this.moveOidcUsers()
     this.db.prepare('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)').run('schema_version', String(SCHEMA_VERSION))
     let id = this.getMeta('sync.node')
     if (!id) this.setMeta('sync.node', (id = `${node}-${randomHex(4)}`))
@@ -870,6 +871,19 @@ export class Store {
   private dropSearchRow(id: Id) {
     const row = this.db.prepare('DELETE FROM search_rows WHERE object_id = ? RETURNING id').get(id)
     if (row) this.db.prepare('DELETE FROM objects_fts WHERE rowid = ?').run(row.id as number)
+  }
+
+  /**
+   * Sign-in links made while they lived in `user_identities` (the first version of sign-in with an
+   * identity provider) move to `oidc_users`; where a person had several for one provider, the
+   * oldest stays. The old table then goes.
+   */
+  private moveOidcUsers() {
+    if (!this.db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'user_identities'").get()) return
+    this.transaction(() => {
+      this.db.exec('INSERT OR IGNORE INTO oidc_users (issuer, subject, user_id, created_at) SELECT issuer, subject, user_id, created_at FROM user_identities ORDER BY created_at, rowid')
+      this.db.exec('DROP TABLE user_identities')
+    })
   }
 
   /**

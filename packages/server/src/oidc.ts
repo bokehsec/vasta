@@ -1,12 +1,15 @@
 // Sign-in through an identity provider (OpenID Connect, authorization code flow with PKCE), for
-// people an operator has linked to their account (`pnpm vasta user identity`); see docs/accounts.md.
-// This module only proves who the provider says someone is: which account that is (if any) is
-// decided by the caller, from the linked identities, never from names or email addresses.
+// people who connected their own account to it in Settings; see docs/accounts.md. This module only
+// proves who the provider says someone is: which account that is (if any) is decided by the caller,
+// from the connections people made, never from names or email addresses.
 import { createHash, createPublicKey, randomBytes, timingSafeEqual, verify, constants, type KeyObject } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 
 /** Why a sign-in failed. The message is for the server's log; it never holds anything from a token. */
-export class OidcError extends Error {}
+export class OidcError extends Error {
+  /** Whether the round trip that failed was one connecting an account (known once its state was found). */
+  connecting = false
+}
 
 export interface OidcOptions {
   /** The provider's address, exactly as it names itself (its `issuer`), e.g. https://id.example.com */
@@ -15,7 +18,7 @@ export interface OidcOptions {
   clientSecret: string
   /** This server's public address; the return address is always `<publicUrl>/api/auth/oidc/callback`. */
   publicUrl: string
-  /** The sign-in button's label. */
+  /** The provider's name on screen (OIDC_DISPLAY_NAME). */
   name?: string
   /** For tests; defaults to the global fetch. */
   fetch?: typeof fetch
@@ -50,10 +53,18 @@ interface Discovery {
   fetchedAt: number
 }
 
+/** Who started a round trip to connect their account, and from which session: only that one may finish it. */
+export interface LinkOwner {
+  userId: string
+  sessionId: string
+}
+
 interface Pending {
   nonce: string
   verifier: string
   next: string
+  /** Set when the round trip connects an account instead of signing in. */
+  link?: LinkOwner
   bindingHash: Buffer
   expiresAt: number
 }
@@ -73,7 +84,7 @@ export function cleanNext(next: string | undefined): string {
 export class OidcService {
   readonly name: string
   readonly publicUrl: string
-  private readonly issuer: string
+  readonly issuer: string
   private readonly clientId: string
   private readonly clientSecret: string
   private readonly fetchImpl: typeof fetch
@@ -99,21 +110,21 @@ export class OidcService {
   }
 
   /** The address that starts a sign-in, for the login screen's button. */
-  get startUrl(): string {
-    return `${this.publicUrl}/api/auth/oidc/start`
+  get loginUrl(): string {
+    return `${this.publicUrl}/api/auth/oidc/login`
   }
 
   /**
-   * Begin a sign-in: where to send the browser, and the value that goes in its cookie so that only
-   * this browser can finish it.
+   * Begin a sign-in, or with `link` a round trip that connects that person's account: where to send
+   * the browser, and the value that goes in its cookie so that only this browser can finish it.
    */
-  async start(next: string): Promise<{ url: string; binding: string }> {
+  async start(next: string, link?: LinkOwner): Promise<{ url: string; binding: string }> {
     const { authorization } = await this.discover()
     const state = random()
     const nonce = random()
     const verifier = random()
     const binding = random()
-    this.remember(state, { nonce, verifier, next: cleanNext(next), bindingHash: sha256(binding), expiresAt: this.now() + LOGIN_MINUTES * 60_000 })
+    this.remember(state, { nonce, verifier, next: cleanNext(next), ...(link ? { link } : {}), bindingHash: sha256(binding), expiresAt: this.now() + LOGIN_MINUTES * 60_000 })
     const url = new URL(authorization)
     for (const [key, value] of Object.entries({
       response_type: 'code',
@@ -130,20 +141,34 @@ export class OidcService {
   }
 
   /**
-   * Finish a sign-in from what the provider sent back: who the provider says it is, and where the
-   * person was going. Each state works once, even if this fails.
+   * Finish a round trip from what the provider sent back: who the provider says it is, where the
+   * person was going, and (for a connect) who started it. Each state works once, even if this fails.
    */
-  async finish(input: { state: string; code: string; iss?: string | undefined; binding?: string | undefined }): Promise<{ issuer: string; subject: string; next: string }> {
+  async finish(input: { state: string; code: string; iss?: string | undefined; binding?: string | undefined }): Promise<{ issuer: string; subject: string; next: string; link?: LinkOwner }> {
     const entry = this.pending.get(input.state)
     this.pending.delete(input.state)
     if (!entry) throw new OidcError('unknown or already used state')
-    if (entry.expiresAt <= this.now()) throw new OidcError('the sign-in took too long')
-    const bindingHash = sha256(input.binding ?? '')
-    if (!input.binding || !timingSafeEqual(bindingHash, entry.bindingHash)) throw new OidcError('the browser that finished the sign-in is not the one that started it')
-    if (input.iss !== undefined && input.iss !== this.issuer) throw new OidcError('the provider answered for another issuer')
-    const idToken = await this.exchange(input.code, entry.verifier)
-    const subject = await this.verifyIdToken(idToken, entry.nonce)
-    return { issuer: this.issuer, subject, next: entry.next }
+    try {
+      if (entry.expiresAt <= this.now()) throw new OidcError('the sign-in took too long')
+      const bindingHash = sha256(input.binding ?? '')
+      if (!input.binding || !timingSafeEqual(bindingHash, entry.bindingHash)) throw new OidcError('the browser that finished the sign-in is not the one that started it')
+      if (input.iss !== undefined && input.iss !== this.issuer) throw new OidcError('the provider answered for another issuer')
+      const idToken = await this.exchange(input.code, entry.verifier)
+      const subject = await this.verifyIdToken(idToken, entry.nonce)
+      return { issuer: this.issuer, subject, next: entry.next, ...(entry.link ? { link: entry.link } : {}) }
+    } catch (error) {
+      if (error instanceof OidcError) error.connecting = !!entry.link
+      throw error
+    }
+  }
+
+  /** The provider turned a round trip down (it sent an error instead of a code): forget it; whether it was a connect. */
+  cancel(state: string | undefined, binding: string | undefined): boolean {
+    const entry = state ? this.pending.get(state) : undefined
+    // Only the browser that started it: someone else who learnt the state cannot call it off.
+    if (!state || !entry || !binding || !timingSafeEqual(sha256(binding), entry.bindingHash)) return false
+    this.pending.delete(state)
+    return !!entry.link
   }
 
   private remember(state: string, entry: Pending) {
@@ -292,11 +317,11 @@ export class OidcService {
  */
 export function oidcFromEnv(env: Record<string, string | undefined>, options: { fetch?: typeof fetch; read?: (file: string) => string } = {}): OidcService | undefined {
   const text = (key: string) => env[key]?.trim() || undefined
-  const issuer = text('VASTA_OIDC_ISSUER')
-  const clientId = text('VASTA_OIDC_CLIENT_ID')
-  const publicUrl = text('VASTA_OIDC_PUBLIC_URL')
-  const secretFile = text('VASTA_OIDC_CLIENT_SECRET_FILE')
-  let secret = text('VASTA_OIDC_CLIENT_SECRET')
+  const issuer = text('OIDC_ISSUER')
+  const clientId = text('OIDC_CLIENT_ID')
+  const publicUrl = text('OIDC_PUBLIC_URL')
+  const secretFile = text('OIDC_CLIENT_SECRET_FILE')
+  let secret = text('OIDC_CLIENT_SECRET')
   if (!issuer && !clientId && !publicUrl && !secretFile && !secret) return undefined
   const off = (why: string) => {
     console.warn(`OpenID Connect sign-in is off: ${why}`)
@@ -306,18 +331,18 @@ export function oidcFromEnv(env: Record<string, string | undefined>, options: { 
     try {
       secret = (options.read ?? ((file: string) => readFileSync(file, 'utf8')))(secretFile).trim() || undefined
     } catch {
-      return off('VASTA_OIDC_CLIENT_SECRET_FILE cannot be read')
+      return off('OIDC_CLIENT_SECRET_FILE cannot be read')
     }
   }
   const missing = [
-    ['VASTA_OIDC_ISSUER', issuer],
-    ['VASTA_OIDC_CLIENT_ID', clientId],
-    ['VASTA_OIDC_CLIENT_SECRET_FILE (or VASTA_OIDC_CLIENT_SECRET)', secret],
-    ['VASTA_OIDC_PUBLIC_URL', publicUrl],
+    ['OIDC_ISSUER', issuer],
+    ['OIDC_CLIENT_ID', clientId],
+    ['OIDC_CLIENT_SECRET_FILE (or OIDC_CLIENT_SECRET)', secret],
+    ['OIDC_PUBLIC_URL', publicUrl],
   ].filter(([, value]) => !value).map(([key]) => key)
   if (missing.length) return off(`${missing.join(', ')} ${missing.length === 1 ? 'is' : 'are'} not set or empty`)
   const isAddress = (value: string) => /^https?:\/\/[^\s/]+/.test(value) && URL.canParse(value)
-  if (!isAddress(issuer!)) return off('VASTA_OIDC_ISSUER is not an http(s) address')
-  if (!isAddress(publicUrl!)) return off('VASTA_OIDC_PUBLIC_URL is not an http(s) address')
-  return new OidcService({ issuer: issuer!, clientId: clientId!, clientSecret: secret!, publicUrl: publicUrl!, name: text('VASTA_OIDC_NAME')?.slice(0, 60) ?? 'OpenID Connect', ...(options.fetch ? { fetch: options.fetch } : {}) })
+  if (!isAddress(issuer!)) return off('OIDC_ISSUER is not an http(s) address')
+  if (!isAddress(publicUrl!)) return off('OIDC_PUBLIC_URL is not an http(s) address')
+  return new OidcService({ issuer: issuer!, clientId: clientId!, clientSecret: secret!, publicUrl: publicUrl!, name: text('OIDC_DISPLAY_NAME')?.slice(0, 60) ?? 'OpenID Connect', ...(options.fetch ? { fetch: options.fetch } : {}) })
 }
