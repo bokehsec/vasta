@@ -1034,6 +1034,16 @@ describe('connecting an account in Settings', () => {
       expect(response.status).toBe(409)
       expect(((await response.json()) as { error: string }).error).toContain(PUBLIC_URL)
     })
+
+    it('goes by the page’s origin when the browser sends one, so a proxy that hides the host does not get in the way', async () => {
+      const w = await world()
+      // Behind a proxy that passes neither the host nor the scheme on.
+      const b = browser(w.app, '127.0.0.1:5174', null)
+      await logIn(b, 'alice')
+      const post = (origin: string) => b.request(LINK, { method: 'POST', headers: { ...APP, origin }, body: JSON.stringify({ password: PASSWORD }) })
+      expect((await post('https://elsewhere.example.test')).status).toBe(409)
+      expect((await post(PUBLIC_URL)).status).toBe(200)
+    })
   })
 
   describe('connecting', () => {
@@ -1386,8 +1396,6 @@ describe('connecting an account in Settings', () => {
       expect(await response.json()).toEqual({
         enabled: true,
         displayName: 'Pocket ID',
-        issuer: ISSUER,
-        callbackUrl: `${PUBLIC_URL}/api/auth/oidc/callback`,
         loginUrl: `${PUBLIC_URL}/api/auth/oidc/login`,
         publicUrl: PUBLIC_URL,
         linked: false,

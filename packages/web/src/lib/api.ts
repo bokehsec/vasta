@@ -322,8 +322,6 @@ export type OidcStatus =
   | {
       enabled: true
       displayName: string
-      issuer: string
-      callbackUrl: string
       loginUrl: string
       publicUrl: string
       linked: boolean

@@ -362,7 +362,7 @@ export function createApp({ store, media, now = () => new Date().toISOString(), 
     if (!oidc) return c.json({ enabled: false })
     const auth = identify(c)
     const identity = auth ? users.oidcIdentity(auth.user.id, oidc.issuer) : undefined
-    return c.json({ enabled: true, displayName: oidc.name, issuer: oidc.issuer, callbackUrl: oidc.redirectUri, loginUrl: oidc.loginUrl, publicUrl: oidc.publicUrl, linked: !!identity, identity: identity ?? null })
+    return c.json({ enabled: true, displayName: oidc.name, loginUrl: oidc.loginUrl, publicUrl: oidc.publicUrl, linked: !!identity, identity: identity ?? null })
   })
 
   if (oidc) {
@@ -405,7 +405,9 @@ export function createApp({ store, media, now = () => new Date().toISOString(), 
       c.header('cache-control', 'no-store')
       const auth = c.get('auth')
       // The session cookie and the provider's return must be on the same site.
-      if (!atPublicUrl(c)) return c.json({ error: `open Vasta at ${oidc.publicUrl} to connect` }, 409)
+      // The page's own origin says where it is open (browsers send it with every POST); proxies do not always pass the host on.
+      const origin = c.req.header('origin')
+      if (origin ? origin !== new URL(oidc.publicUrl).origin : !atPublicUrl(c)) return c.json({ error: `open Vasta at ${oidc.publicUrl} to connect` }, 409)
       // The password again: a browser left signed in, or a stolen session, must not be enough to add a way in.
       const body = await c.req.json<{ password?: string }>().catch(() => ({}) as { password?: string })
       try {
