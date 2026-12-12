@@ -363,6 +363,7 @@ export const en = {
   // Password dialog -----------------------------------------------------------
   'password.title': 'Change password',
   'password.done': 'Password changed. Other devices have to log in again.',
+  'password.ssoDisconnected': 'Single sign-on was disconnected. You can connect it again in Settings.',
   'password.current': 'Current password',
   'password.new': 'New password',
   'password.repeat': 'Repeat the new password',
@@ -1825,6 +1826,8 @@ export const en = {
   'settings.sessions.logOutEverywhereElse': 'Log out everywhere else',
   'settings.sso.description': 'Connect your {name} account to sign in without your password. Your password keeps working.',
   'settings.sso.rowConnected': '{name} · Connected',
+  'settings.sso.rowConnectedAs': '{name} · Connected as {label}',
+  'settings.sso.since': 'Since {date}',
   'settings.sso.rowNotConnected': '{name} · Not connected',
   'settings.sso.connect': 'Connect {name}',
   'settings.sso.password': 'Your Vasta password, to confirm it is you',

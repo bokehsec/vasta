@@ -61,6 +61,8 @@ export const ADDED_COLUMNS: { table: string; column: string; definition: string 
   { table: 'objects', column: 'created_via', definition: 'TEXT' },
   { table: 'objects', column: 'updated_via', definition: 'TEXT' },
   { table: 'activity', column: 'via', definition: 'TEXT' },
+  // What the identity provider called the person when they connected (oidc_users.label): for display only, never for matching.
+  { table: 'oidc_users', column: 'label', definition: 'TEXT' },
 ]
 
 /** Indexes on added columns; run after ADDED_COLUMNS, since an older table may lack them before. */

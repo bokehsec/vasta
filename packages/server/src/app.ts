@@ -131,13 +131,6 @@ const SESSION_COOKIE = 'vasta_session'
  * still read there.
  */
 const HTTP_SESSION_COOKIE = 'vasta_session_http'
-/**
- * Holds the browser-binding value of a sign-in under way, so only the browser that started it can
- * finish it. Over https it carries the `__Host-` prefix (which needs Secure and path /), so another
- * site under the same domain cannot plant one.
- */
-const OIDC_COOKIE = 'vasta_oidc'
-const HOST_OIDC_COOKIE = '__Host-vasta_oidc'
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
 /**
  * Requests from the web app carry this header. Browsers only add custom headers to cross-site
@@ -363,12 +356,13 @@ export function createApp({ store, media, now = () => new Date().toISOString(), 
   })
 
   // Sign in with an identity provider (docs/accounts.md): whether the server has one, for the login
-  // screen and Settings; with `linked` saying whether whoever asks has connected their account.
+  // screen and Settings; with `linked` saying whether whoever asks has connected their account, and `identity` how.
   authApi.get('/oidc/status', (c) => {
     c.header('cache-control', 'no-store')
     if (!oidc) return c.json({ enabled: false })
     const auth = identify(c)
-    return c.json({ enabled: true, displayName: oidc.name, issuer: oidc.issuer, callbackUrl: oidc.redirectUri, loginUrl: oidc.loginUrl, publicUrl: oidc.publicUrl, linked: !!auth && users.oidcConnected(auth.user.id, oidc.issuer) })
+    const identity = auth ? users.oidcIdentity(auth.user.id, oidc.issuer) : undefined
+    return c.json({ enabled: true, displayName: oidc.name, issuer: oidc.issuer, callbackUrl: oidc.redirectUri, loginUrl: oidc.loginUrl, publicUrl: oidc.publicUrl, linked: !!identity, identity: identity ?? null })
   })
 
   if (oidc) {
@@ -378,9 +372,10 @@ export function createApp({ store, media, now = () => new Date().toISOString(), 
       const host = (c.req.header('x-forwarded-host') ?? c.req.header('host') ?? '').split(',')[0]!.trim().toLowerCase()
       return host === url.host.toLowerCase() && (isHttps(c) ? 'https:' : 'http:') === url.protocol
     }
-    const oidcCookie = (c: Context) => (isHttps(c) ? HOST_OIDC_COOKIE : OIDC_COOKIE)
-    const dropOidcCookie = (c: Context) => deleteCookie(c, oidcCookie(c), { path: '/', secure: isHttps(c) })
-    const bindBrowser = (c: Context, binding: string) => setCookie(c, oidcCookie(c), binding, { path: '/', httpOnly: true, sameSite: 'Lax', secure: isHttps(c), maxAge: 600 })
+    // The round trip's cookie (sealed by the service) goes with the browser that started it. Its name and Secure flag come from
+    // the public address, not from the request's headers.
+    const dropOidcCookie = (c: Context) => deleteCookie(c, oidc.cookieName, { path: '/', secure: oidc.secure })
+    const bindBrowser = (c: Context, cookie: string) => setCookie(c, oidc.cookieName, cookie, { path: '/', httpOnly: true, sameSite: 'Lax', secure: oidc.secure, maxAge: 600 })
     /** Connecting an account ends in Settings, with how it went in the address (the page shows it, then removes it). */
     const connected = (c: Context, result: 'connected' | 'taken' | 'failed') => c.redirect(`/settings?oidc=${result}#oidc`)
     const failed = (c: Context, why: string, connecting = false) => {
@@ -400,7 +395,7 @@ export function createApp({ store, media, now = () => new Date().toISOString(), 
       } catch (error) {
         return failed(c, error instanceof Error ? error.message : 'could not start')
       }
-      bindBrowser(c, started.binding)
+      bindBrowser(c, started.cookie)
       return c.redirect(started.url)
     })
 
@@ -427,25 +422,26 @@ export function createApp({ store, media, now = () => new Date().toISOString(), 
         console.warn(`OpenID Connect connecting an account failed: ${error instanceof Error ? error.message : 'could not start'}`)
         return c.json({ error: 'the identity provider could not be reached' }, 502)
       }
-      bindBrowser(c, started.binding)
+      bindBrowser(c, started.cookie)
       return c.json({ url: started.url })
     })
 
     authApi.delete('/oidc/link', sessionAuth, (c) => {
-      users.unlinkOidc(c.get('auth').user.id, oidc.issuer)
+      users.unlinkOidc(c.get('auth').user.id)
       return c.body(null, 204)
     })
 
     authApi.get('/oidc/callback', async (c) => {
       c.header('cache-control', 'no-store')
-      const binding = getCookie(c, oidcCookie(c))
+      // Whatever comes of it, this round trip is over.
+      const cookie = getCookie(c, oidc.cookieName)
       dropOidcCookie(c)
       const { state, code, iss, error } = c.req.query()
-      if (error) return failed(c, `the provider answered with an error (${error.slice(0, 40).replace(/[^\w .-]/g, '')})`, oidc.cancel(state, binding))
-      if (!state || !code) return failed(c, 'the provider’s answer has no state or code', oidc.cancel(state, binding))
+      if (error) return failed(c, `the provider answered with an error (${error.slice(0, 40).replace(/[^\w .-]/g, '')})`, oidc.connecting(cookie, state))
+      if (!state || !code) return failed(c, 'the provider’s answer has no state or code', oidc.connecting(cookie, state))
       let identity
       try {
-        identity = await oidc.finish({ state, code, iss, binding })
+        identity = await oidc.finish({ state, code, iss, cookie })
       } catch (problem) {
         return failed(c, problem instanceof Error ? problem.message : 'could not finish', problem instanceof OidcError && problem.connecting)
       }
@@ -453,7 +449,7 @@ export function createApp({ store, media, now = () => new Date().toISOString(), 
         // Connecting an account: only from the very session that started it, and it changes no session.
         const auth = identify(c)
         if (!auth?.sessionId || auth.sessionId !== identity.link.sessionId || auth.user.id !== identity.link.userId) return failed(c, 'the session that finished connecting is not the one that started it', true)
-        const result = users.linkOidc(auth.user.id, identity.issuer, identity.subject)
+        const result = users.linkOidc(auth.user.id, identity.issuer, identity.subject, identity.label)
         if (result !== 'linked') console.warn(`OpenID Connect connecting an account refused: ${result === 'taken' ? 'that provider account is connected to another account' : 'the account is already connected'}`)
         return connected(c, result === 'linked' ? 'connected' : result === 'taken' ? 'taken' : 'failed')
       }
@@ -463,6 +459,9 @@ export function createApp({ store, media, now = () => new Date().toISOString(), 
         console.warn('OpenID Connect sign-in refused: that provider account is not connected to an account')
         return c.redirect('/?signin=not-linked')
       }
+      // Signing in as someone else over a session ends that session: it must not stay valid, unreachable, behind the new one.
+      const previous = sessionSecret(c)
+      if (previous) users.endSession(previous)
       const { secret, expiresAt } = users.startSession(user.id, c.req.header('user-agent'))
       setSessionCookie(c, secret, expiresAt)
       return c.redirect(identity.next)
@@ -479,18 +478,19 @@ export function createApp({ store, media, now = () => new Date().toISOString(), 
     return c.body(null, 204)
   })
 
-  /** Change the password: other sessions are logged out, this one stays. */
+  /** Change the password: other sessions are logged out, this one stays, and single sign-on connections go (the answer says so). */
   authApi.put('/password', appAuth, async (c) => {
     const auth = c.get('auth')
     const body = await c.req.json<{ current?: string; password?: string }>().catch(() => ({}) as { current?: string; password?: string })
+    let disconnected
     try {
       if (!(await users.verifyLogin(auth.user.username, String(body.current ?? '')))) return c.json({ error: 'the current password is wrong' }, 400)
-      await users.setPassword(auth.user.id, String(body.password ?? ''), auth.sessionId)
+      disconnected = await users.setPassword(auth.user.id, String(body.password ?? ''), auth.sessionId)
     } catch (error) {
       if (error instanceof AccountError) return c.json({ error: error.message }, 400)
       throw error
     }
-    return c.body(null, 204)
+    return disconnected ? c.json({ oidcDisconnected: true }) : c.body(null, 204)
   })
 
   /** Run an account change, answering 400 with the reason when AccountService refuses it. */

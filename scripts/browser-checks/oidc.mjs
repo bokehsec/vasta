@@ -25,6 +25,8 @@ const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 20
 const b64 = (value) => Buffer.from(typeof value === 'string' ? value : JSON.stringify(value)).toString('base64url')
 let who = 'tester-subject'
 const codes = new Map()
+// What the last round trip asked of the provider.
+let asked = new URLSearchParams()
 const provider = createServer(async (request, response) => {
   const url = new URL(request.url, ISSUER)
   const json = (body, status = 200) => response.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body))
@@ -32,6 +34,7 @@ const provider = createServer(async (request, response) => {
   if (url.pathname === '/jwks') return json({ keys: [{ ...publicKey.export({ format: 'jwk' }), kid: 'check', use: 'sig', alg: 'RS256' }] })
   if (url.pathname === '/authorize') {
     const q = url.searchParams
+    asked = q
     const code = `code-${codes.size + 1}`
     codes.set(code, { nonce: q.get('nonce'), challenge: q.get('code_challenge'), sub: who })
     const back = new URL(q.get('redirect_uri'))
@@ -68,9 +71,9 @@ const logout = async (page) => {
   await page.goto(base)
   await page.locator('#login-password').waitFor()
 }
-const passwordLogin = async (page, address = base) => {
+const passwordLogin = async (page, address = base, username = 'tester') => {
   await page.goto(address)
-  await page.fill('#login-username', 'tester')
+  await page.fill('#login-username', username)
   await page.fill('#login-password', 'test-password')
   await page.click('button[type=submit]')
   await page.waitForSelector('nav', { state: 'attached', timeout: 30000 })
@@ -106,8 +109,11 @@ await section(page).getByRole('button', { name: `Continue to ${NAME}` }).click()
 await section(page).getByText('the password is wrong').waitFor()
 await page.fill('#sso-password', 'test-password')
 await section(page).getByRole('button', { name: `Continue to ${NAME}` }).click()
-await section(page).getByText(`${NAME} · Connected`).waitFor({ timeout: 30000 })
+await section(page).getByText(`${NAME} · Connected as tester`, { exact: true }).waitFor({ timeout: 30000 })
+await section(page).getByText(/^Since .+/).waitFor()
 await section(page).getByText(`Connected. You can now sign in with ${NAME}.`).waitFor()
+// Connecting asks the provider for a new login, not for a session already open in the browser.
+if (asked.get('prompt') !== 'login' || asked.get('max_age') !== '0') fail('the connect round trip did not ask for a new login')
 if (page.url().includes('oidc=')) fail('the result stays in the address')
 if (new URL(page.url()).pathname !== '/settings') fail(`landed on ${page.url()}`)
 if ((await me(page)).username !== 'tester') fail('the session changed')
@@ -118,6 +124,22 @@ await logout(page)
 await page.getByRole('link', { name: `Continue with ${NAME}` }).click()
 await page.waitForSelector('nav', { state: 'attached', timeout: 30000 })
 if ((await me(page)).username !== 'tester') fail('not signed in as tester')
+if (asked.has('prompt') || asked.has('max_age')) fail('a plain sign-in asked for a new login')
+
+step('signing in through the provider over another person’s session ends it and clears what they left')
+const second = await (await browser.newContext({ serviceWorkers: 'block' })).newPage()
+await passwordLogin(second, base, 'anatest')
+const old = (await second.context().cookies()).find((cookie) => cookie.name.startsWith('vasta_session'))
+await second.evaluate(() => caches.open('vasta-api').then((cache) => cache.put('/left-behind', new Response('x'))))
+await second.goto(`${base}/api/auth/oidc/login?next=%2F`)
+await second.waitForSelector('nav', { state: 'attached', timeout: 30000 })
+const now = await me(second)
+if (now.username !== 'tester') fail(`signed in as ${now.username}`)
+if (await second.evaluate(() => caches.has('vasta-api').then(async (has) => has && (await caches.open('vasta-api').then((cache) => cache.match('/left-behind'))) !== undefined))) fail('the previous person’s offline data stayed')
+if ((await second.evaluate(() => localStorage.getItem('vasta.lastUser'))) !== now.id) fail('the browser does not remember who is signed in')
+const stale = await (await browser.newContext()).request.get(`${base}/api/auth/me`, { headers: { cookie: `${old.name}=${old.value}` } })
+if (stale.status() !== 401) fail(`the previous session still works (${stale.status()})`)
+await second.close()
 
 step('Disconnect asks first, then removes the connection')
 await page.goto(`${base}/settings#oidc`)
@@ -137,7 +159,9 @@ await section(page).getByText(`${NAME} · Not connected`).waitFor()
 const started = await page.evaluate(() => fetch('/api/auth/oidc/link', { method: 'POST', headers: { 'x-requested-with': 'vasta', 'content-type': 'application/json' }, body: JSON.stringify({ password: 'test-password' }) }).then((r) => r.json()))
 const bystander = await (await browser.newContext({ serviceWorkers: 'block' })).newPage()
 await bystander.goto(started.url)
-await bystander.waitForURL(/oidc=failed/)
+// The cookie is the browser's own: without it the return is a failed sign-in, and no session.
+await bystander.getByText(`Signing in with ${NAME} did not work.`).waitFor({ timeout: 30000 })
+if ((await me(bystander)).status !== 401) fail('the bystander got a session')
 await bystander.close()
 await page.reload()
 await section(page).getByText(`${NAME} · Not connected`).waitFor()
@@ -155,7 +179,7 @@ const go = section(page).getByRole('button', { name: `Continue to ${NAME}` })
 if (await cut(go)) fail('the Continue label is cut off on a phone')
 await page.screenshot({ path: 'oidc-password.png' })
 await go.click()
-await section(page).getByText(`${NAME} · Connected`).waitFor({ timeout: 30000 })
+await section(page).getByText(`${NAME} · Connected as tester`, { exact: true }).waitFor({ timeout: 30000 })
 const disconnect = section(page).getByRole('button', { name: 'Disconnect' })
 if (await cut(disconnect)) fail('the Disconnect label is cut off on a phone')
 await page.evaluate(() => fetch('/api/auth/oidc/link', { method: 'DELETE', headers: { 'x-requested-with': 'vasta' } }))

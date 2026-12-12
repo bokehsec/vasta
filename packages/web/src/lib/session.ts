@@ -23,7 +23,22 @@ export const session = reactive({
 /** Whether the server lets apps use their local replica (see authApi.me). */
 let replicaAllowed = true
 
+/** Who last used this browser: kept so that another person signing in here (single sign-on over the last one's session) finds nothing of theirs. */
+const LAST_USER_KEY = 'vasta.lastUser'
+function lastUser(set?: string | null): string | null {
+  try {
+    if (set === null) localStorage.removeItem(LAST_USER_KEY)
+    else if (set !== undefined) localStorage.setItem(LAST_USER_KEY, set)
+    else return localStorage.getItem(LAST_USER_KEY)
+  } catch {}
+  return null
+}
+
 async function start(user: User) {
+  // Logging out clears what the last person left behind; signing in as someone else without it has to as well.
+  const previous = lastUser()
+  if (previous && previous !== user.id) await stop()
+  lastUser(user.id)
   session.user = user
   people.me = user.id
   startPreferences(user)
@@ -45,19 +60,21 @@ async function forgetOfflineData() {
   } catch {}
 }
 
-function stop() {
+/** Forgets the person: what they left in this browser goes (the returned promise ends when it has). */
+function stop(): Promise<void> {
+  lastUser(null)
   session.user = null
   stopPreferences()
   Object.assign(people, { me: '', list: [], known: {} })
   forgetNotifyToken()
-  void forgetOfflineData()
-  void stopReplica({ wipe: true })
+  const gone = Promise.all([forgetOfflineData(), stopReplica({ wipe: true })])
   disconnectEvents()
   resetWorkspace()
+  return gone.then(() => {})
 }
 
 export async function checkSession() {
-  setUnauthorizedHandler(stop)
+  setUnauthorizedHandler(() => void stop())
   try {
     const { user, noUsers, replica } = await authApi.me()
     session.noUsers = !!noUsers
@@ -97,5 +114,5 @@ async function afterLogin(user: User) {
 
 export async function logOut() {
   await authApi.logout().catch(() => {})
-  stop()
+  void stop()
 }

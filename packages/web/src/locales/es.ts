@@ -363,6 +363,7 @@ export const es: Messages = {
   // Password dialog -----------------------------------------------------------
   'password.title': 'Cambiar contraseña',
   'password.done': 'Contraseña cambiada. Los demás dispositivos tendrán que iniciar sesión de nuevo.',
+  'password.ssoDisconnected': 'Se desconectó el inicio de sesión único. Puedes volver a conectarlo en Ajustes.',
   'password.current': 'Contraseña actual',
   'password.new': 'Nueva contraseña',
   'password.repeat': 'Repite la nueva contraseña',
@@ -1825,6 +1826,8 @@ export const es: Messages = {
   'settings.sessions.logOutEverywhereElse': 'Cerrar sesión en todos los demás',
   'settings.sso.description': 'Conecta tu cuenta de {name} para iniciar sesión sin tu contraseña. Tu contraseña sigue funcionando.',
   'settings.sso.rowConnected': '{name} · Conectada',
+  'settings.sso.rowConnectedAs': '{name} · Conectada como {label}',
+  'settings.sso.since': 'Desde {date}',
   'settings.sso.rowNotConnected': '{name} · No conectada',
   'settings.sso.connect': 'Conectar {name}',
   'settings.sso.password': 'Tu contraseña de Vasta, para confirmar que eres tú',

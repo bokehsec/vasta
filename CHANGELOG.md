@@ -10,11 +10,16 @@ GitHub release page.
 
 - **Sign in with your identity provider.** A server can now offer **Continue with Pocket ID** (or
   Authentik, Keycloak, any OpenID Connect provider) below the password form. It is off until the
-  server's settings turn it on (`OIDC_*`, in docs/deploy.md). Each person connects their own account
-  in **Settings › Single Sign-On** while signed in, confirming with their password, and can
-  disconnect it there; nobody is connected
-  by name or email, and signing in never creates an account. Passwords, tokens and agents work as
-  before.
+  server's settings turn it on (`OIDC_*`, in docs/deploy.md; the public address is `OIDC_PUBLIC_URL`
+  or else `VASTA_WEB_URL`). Each person connects their own account in **Settings › Single Sign-On**
+  while signed in, confirming with their password and signing in afresh at the provider. Settings
+  shows who they are connected as and since when, and they can disconnect it there (so can an admin,
+  with `pnpm vasta user oidc <username> none`). Nobody is connected by name or email, and signing in
+  never creates an account. Changing a password, in Settings or with `pnpm vasta user passwd`,
+  disconnects single sign-on, which the person can connect again. Signing in through the provider
+  over another person's open session ends that session and clears what they left in the browser.
+  Passwords, tokens and agents work as before. How it is protected, and its limits, are in
+  docs/accounts.md.
 - **Share a page with anyone, by link.** A page's **⋯** menu has **Share publicly…**: turn on its
   public link, copy it, and anyone with it can read the page in a browser without an account. They
   see the title, cover, text and pictures, as the page is now, including later edits; never its

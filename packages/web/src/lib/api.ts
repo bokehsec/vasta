@@ -317,7 +317,19 @@ export interface ProfileInput {
 }
 
 /** Sign-in through an identity provider (server/src/oidc.ts); only `enabled` is there when the server has none. */
-export type OidcStatus = { enabled: false } | { enabled: true; displayName: string; issuer: string; callbackUrl: string; loginUrl: string; publicUrl: string; linked: boolean }
+export type OidcStatus =
+  | { enabled: false }
+  | {
+      enabled: true
+      displayName: string
+      issuer: string
+      callbackUrl: string
+      loginUrl: string
+      publicUrl: string
+      linked: boolean
+      /** How the signed-in person is connected: the provider's name for them (display only, may be empty) and since when. */
+      identity: { label: string; connectedAt: string } | null
+    }
 
 export const authApi = {
   /**
@@ -349,7 +361,8 @@ export const authApi = {
   createInvite: (spaceId?: Id, role?: SpaceRole) => request<{ invite: Invite; code: string }>('POST', '/api/auth/invites', { ...(spaceId ? { spaceId, role } : {}) }),
   revokeInvite: (id: Id) => request<void>('DELETE', `/api/auth/invites/${id}`),
   logout: () => request<void>('POST', '/api/auth/logout'),
-  changePassword: (current: string, password: string) => request<void>('PUT', '/api/auth/password', { current, password }),
+  /** `oidcDisconnected`: the change also disconnected single sign-on (nothing is sent otherwise). */
+  changePassword: (current: string, password: string) => request<{ oidcDisconnected?: boolean } | undefined>('PUT', '/api/auth/password', { current, password }),
   updateProfile: (changes: ProfileInput) => request<User>('PUT', '/api/auth/me', changes),
   /** `bot` is the bot's username, absent when the server runs no bot. */
   telegram: () => request<{ linked: boolean; bot?: string }>('GET', '/api/auth/telegram'),

@@ -363,6 +363,7 @@ export const ptBR: Messages = {
   // Password dialog -----------------------------------------------------------
   'password.title': 'Alterar senha',
   'password.done': 'Senha alterada. Os outros dispositivos precisarão entrar novamente.',
+  'password.ssoDisconnected': 'O login único foi desconectado. Você pode conectá-lo de novo nas Configurações.',
   'password.current': 'Senha atual',
   'password.new': 'Nova senha',
   'password.repeat': 'Repita a nova senha',
@@ -1825,6 +1826,8 @@ export const ptBR: Messages = {
   'settings.sessions.logOutEverywhereElse': 'Sair de todos os outros dispositivos',
   'settings.sso.description': 'Conecte sua conta do {name} para entrar sem a senha. Sua senha continua funcionando.',
   'settings.sso.rowConnected': '{name} · Conectada',
+  'settings.sso.rowConnectedAs': '{name} · Conectada como {label}',
+  'settings.sso.since': 'Desde {date}',
   'settings.sso.rowNotConnected': '{name} · Não conectada',
   'settings.sso.connect': 'Conectar {name}',
   'settings.sso.password': 'Sua senha do Vasta, para confirmar que é você',

@@ -87,10 +87,12 @@ To move existing files into a bucket, set the `VASTA_S3_*` settings and run
   ([accounts.md](accounts.md#how-it-is-protected)).
 - **Sign in with an identity provider**: set `OIDC_ISSUER`, `OIDC_CLIENT_ID`,
   `OIDC_CLIENT_SECRET_FILE` (a file holding the secret, e.g. a Docker secret; or
-  `OIDC_CLIENT_SECRET`) and `OIDC_PUBLIC_URL` (the address people use to reach this server over
-  HTTPS; the provider's return address is `<it>/api/auth/oidc/callback`), and optionally
-  `OIDC_DISPLAY_NAME` for the provider's name on screen. With any of the four missing the feature
-  stays off. People connect their own accounts in Settings › Single Sign-On
+  `OIDC_CLIENT_SECRET`) and the address people use to reach this server over HTTPS: `OIDC_PUBLIC_URL`,
+  or `VASTA_WEB_URL` when that is the same address (the provider's return address is
+  `<it>/api/auth/oidc/callback`), and optionally `OIDC_DISPLAY_NAME` for the provider's name on
+  screen. With any of those four missing the feature stays off. The round trip's cookie is sealed
+  with a key made from the client secret, so servers behind a load balancer need the same secret.
+  People connect their own accounts in Settings › Single Sign-On
   ([accounts.md](accounts.md#sign-in-with-an-identity-provider-openid-connect)).
 - **Moving a database**: copy it with the server stopped, or with
   `sqlite3 vasta.db ".backup copy.db"`, and copy `media/` next to it.

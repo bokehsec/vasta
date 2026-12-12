@@ -363,6 +363,7 @@ export const ja: Messages = {
   // Password dialog -----------------------------------------------------------
   'password.title': 'パスワードを変更',
   'password.done': 'パスワードを変更しました。他のデバイスでは再ログインが必要です。',
+  'password.ssoDisconnected': 'シングルサインオンの接続を解除しました。設定からもう一度接続できます。',
   'password.current': '現在のパスワード',
   'password.new': '新しいパスワード',
   'password.repeat': '新しいパスワード（確認）',
@@ -1825,6 +1826,8 @@ export const ja: Messages = {
   'settings.sessions.logOutEverywhereElse': '他のすべての場所からログアウト',
   'settings.sso.description': '{name} アカウントを接続すると、パスワードなしでログインできます。パスワードも引き続き使えます。',
   'settings.sso.rowConnected': '{name} · 接続済み',
+  'settings.sso.rowConnectedAs': '{name} · {label} として接続済み',
+  'settings.sso.since': '{date} から',
   'settings.sso.rowNotConnected': '{name} · 未接続',
   'settings.sso.connect': '{name} を接続',
   'settings.sso.password': '本人確認のため、Vasta のパスワードを入力してください',

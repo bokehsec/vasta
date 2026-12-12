@@ -5,6 +5,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { authApi } from '../../lib/api.ts'
 import { deleteButton, greyButton, mainButton } from '../../lib/buttons.ts'
+import { formatDate } from '../../lib/format.ts'
 import { t } from '../../lib/i18n.ts'
 import { confirmDialog } from '../../lib/overlays.ts'
 import { loadSso, sso, takeFlag } from '../../lib/sso.ts'
@@ -13,6 +14,8 @@ import { errorText } from './styles.ts'
 
 const provider = computed(() => (sso.value?.enabled ? sso.value : null))
 const name = computed(() => provider.value?.displayName ?? '')
+// How the person is connected: the provider's name for them is shown, never used for anything else.
+const identity = computed(() => provider.value?.identity ?? null)
 // The session and the provider's return must be on the same site, so connecting needs the public address.
 const atPublicUrl = computed(() => !!provider.value && location.origin === new URL(provider.value.publicUrl).origin)
 const publicLink = computed(() => `${provider.value?.publicUrl ?? ''}/settings#oidc`)
@@ -78,7 +81,10 @@ async function disconnect() {
 <template>
   <SettingsSection v-if="provider" id="oidc" :title="t('settings.section.sso')" :description="t('settings.sso.description', { name })">
     <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl border border-line px-3 py-2 text-sm">
-      <div class="min-w-0 flex-1 basis-48 break-words">{{ t(provider.linked ? 'settings.sso.rowConnected' : 'settings.sso.rowNotConnected', { name }) }}</div>
+      <div class="min-w-0 flex-1 basis-48 break-words">
+        <span>{{ provider.linked ? (identity?.label ? t('settings.sso.rowConnectedAs', { name, label: identity.label }) : t('settings.sso.rowConnected', { name })) : t('settings.sso.rowNotConnected', { name }) }}</span>
+        <p v-if="identity" class="text-xs text-ink-soft">{{ t('settings.sso.since', { date: formatDate({ start: identity.connectedAt, resolution: 'time' }) }) }}</p>
+      </div>
       <button v-if="provider.linked" :class="deleteButton" class="max-w-full whitespace-normal! text-center" :disabled="busy" @click="disconnect">{{ t('settings.sso.disconnect') }}</button>
       <button v-else-if="atPublicUrl && !asking" :class="greyButton" class="max-w-full whitespace-normal! text-center" :disabled="busy" @click="ask">{{ t('settings.sso.connect', { name }) }}</button>
       <form v-else-if="atPublicUrl" class="basis-full" @submit.prevent="connect">

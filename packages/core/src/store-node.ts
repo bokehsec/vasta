@@ -291,19 +291,22 @@ export class NodeStore extends Store {
     return row ? (row.subject as string) : undefined
   }
 
-  /** Whether a user is connected at any provider. */
-  hasOidcUser(userId: Id): boolean {
-    return !!this.db.prepare('SELECT 1 FROM oidc_users WHERE user_id = ?').get(userId)
+  /** What a user is connected to, at any provider: the provider's name for the person is for display only. */
+  oidcLinks(userId: Id): { issuer: string; label: string; createdAt: string }[] {
+    const rows = this.db.prepare('SELECT issuer, label, created_at FROM oidc_users WHERE user_id = ? ORDER BY created_at, issuer').all(userId) as Row[]
+    return rows.map((row) => ({ issuer: row.issuer as string, label: (row.label as string | null) ?? '', createdAt: row.created_at as string }))
   }
 
   /** Connect a user to a provider's person; throws when that person or that user already has a link at the provider. */
-  linkOidcUser(link: { issuer: string; subject: string; userId: Id; createdAt: string }) {
-    this.db.prepare('INSERT INTO oidc_users (issuer, subject, user_id, created_at) VALUES (?, ?, ?, ?)').run(link.issuer, link.subject, link.userId, link.createdAt)
+  linkOidcUser(link: { issuer: string; subject: string; userId: Id; createdAt: string; label?: string }) {
+    this.db
+      .prepare('INSERT INTO oidc_users (issuer, subject, user_id, created_at, label) VALUES (?, ?, ?, ?, ?)')
+      .run(link.issuer, link.subject, link.userId, link.createdAt, link.label || null)
   }
 
-  /** Disconnect a user from a provider; whether there was a link. */
-  unlinkOidcUser(userId: Id, issuer: string): boolean {
-    return Number(this.db.prepare('DELETE FROM oidc_users WHERE user_id = ? AND issuer = ?').run(userId, issuer).changes) > 0
+  /** Disconnect a user from every provider; whether there was a link. */
+  unlinkOidcUser(userId: Id): boolean {
+    return Number(this.db.prepare('DELETE FROM oidc_users WHERE user_id = ?').run(userId).changes) > 0
   }
 
   putToken(token: ApiToken, hash: string) {

@@ -363,6 +363,7 @@ export const zhCN: Messages = {
   // Password dialog -----------------------------------------------------------
   'password.title': '修改密码',
   'password.done': '密码已修改，其他设备需要重新登录。',
+  'password.ssoDisconnected': '单点登录已断开。你可以在设置中重新连接。',
   'password.current': '当前密码',
   'password.new': '新密码',
   'password.repeat': '再次输入新密码',
@@ -1825,6 +1826,8 @@ export const zhCN: Messages = {
   'settings.sessions.logOutEverywhereElse': '退出其他所有设备',
   'settings.sso.description': '连接你的 {name} 账户，即可无需密码登录。密码仍然有效。',
   'settings.sso.rowConnected': '{name} · 已连接',
+  'settings.sso.rowConnectedAs': '{name} · 已连接为 {label}',
+  'settings.sso.since': '自 {date} 起',
   'settings.sso.rowNotConnected': '{name} · 未连接',
   'settings.sso.connect': '连接 {name}',
   'settings.sso.password': '请输入 Vasta 密码以确认是您本人',
