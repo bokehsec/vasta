@@ -412,6 +412,9 @@ GitHub release page.
 
 ### Fixed
 
+- **Settings › Single Sign-On shows the disconnect right after a password change.** The card kept
+  saying Connected until the page was reloaded.
+
 - **Signing in on a server's plain http address works again after using its https address.** When
   a server is reached both through an https proxy and on its own http port, a browser that had
   signed in over https kept bouncing an http sign-in back to the login screen. The two now keep

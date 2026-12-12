@@ -4,6 +4,7 @@ import { computed, ref } from 'vue'
 import { authApi } from '../lib/api.ts'
 import { greyButton, mainButton } from '../lib/buttons.ts'
 import { t } from '../lib/i18n.ts'
+import { loadSso } from '../lib/sso.ts'
 import { ui } from '../lib/state.ts'
 import ModalDialog from './ModalDialog.vue'
 
@@ -26,6 +27,8 @@ async function submit() {
   try {
     disconnected.value = !!(await authApi.changePassword(current.value, next.value))?.oidcDisconnected
     done.value = true
+    // Settings › Single Sign-On shows the same state.
+    if (disconnected.value) void loadSso()
   } catch (failure) {
     error.value = (failure as Error).message
   } finally {
