@@ -4,14 +4,15 @@ import { activePlace, defaultPhonePlaces, phoneBarShown, phoneBarSpace, phoneFlo
 const book = { id: 'book', icon: { kind: 'icon' as const, value: 'ph:book' }, pluralName: 'Books' }
 
 describe('phonePlaces', () => {
-  it('is Home, Tasks, Inbox, Calendar, Search by default', () => {
-    expect(defaultPhonePlaces).toEqual(['home', 'tasks', 'inbox', 'calendar', 'search'])
-    expect(phonePlaces({ homeId: 'h1', taskTypeId: 'tt' }).map((place) => place.id)).toEqual(['home', 'tasks', 'inbox', 'calendar', 'search'])
+  it('is Today, Tasks, Inbox, Calendar, Search by default, with or without a Home page', () => {
+    expect(defaultPhonePlaces).toEqual(['today', 'tasks', 'inbox', 'calendar', 'search'])
+    expect(phonePlaces({ homeId: 'h1', taskTypeId: 'tt' }).map((place) => place.id)).toEqual(['today', 'tasks', 'inbox', 'calendar', 'search'])
+    expect(phonePlaces({ taskTypeId: 'tt' }).map((place) => place.id)).toEqual(['today', 'tasks', 'inbox', 'calendar', 'search'])
   })
 
-  it('sends Home to the Home page; a space without one has Today there', () => {
-    expect(phonePlaces({ homeId: 'h1' })[0]).toMatchObject({ id: 'home', to: '/o/h1' })
-    expect(phonePlaces({})[0]).toMatchObject({ id: 'today', to: '/day/today' })
+  it('sends Home to the Home page and leaves it out of a space without one', () => {
+    expect(phonePlaces({ homeId: 'h1' }, ['home', 'inbox'])[0]).toMatchObject({ id: 'home', to: '/o/h1' })
+    expect(phonePlaces({}, ['home', 'inbox']).map((place) => place.id)).toEqual(['inbox'])
   })
 
   it('leaves out Tasks in a space without a Task type', () => {
@@ -28,9 +29,8 @@ describe('phonePlaces', () => {
     expect(phonePlaces({}, ['type:book'])).toEqual([])
   })
 
-  it('has Today when chosen, once: it takes the slot of Home when the space has no Home page', () => {
+  it('has Today and Home side by side when both are chosen', () => {
     expect(phonePlaces({}, ['today', 'inbox']).map((place) => place.id)).toEqual(['today', 'inbox'])
-    expect(phonePlaces({}, ['home', 'inbox', 'today']).map((place) => place.id)).toEqual(['inbox', 'today'])
     expect(phonePlaces({ homeId: 'h1' }, ['home', 'today']).map((place) => place.id)).toEqual(['home', 'today'])
   })
 
@@ -43,7 +43,7 @@ describe('phonePlaces', () => {
 })
 
 describe('activePlace', () => {
-  const places = phonePlaces({ homeId: 'h1', taskTypeId: 'tt' })
+  const places = phonePlaces({ homeId: 'h1', taskTypeId: 'tt' }, ['home', 'tasks', 'inbox', 'calendar', 'search'])
   it('is the place whose page is open', () => {
     expect(activePlace(places, '/o/h1')).toBe('home')
     expect(activePlace(places, '/t/tt')).toBe('tasks')
@@ -66,10 +66,10 @@ describe('activePlace', () => {
     expect(activePlace(withType, '/t/book')).toBe('type:book')
     expect(activePlace(withType, '/t/other')).toBeUndefined()
   })
-  it('marks an explicit Today on today', () => {
+  it('marks Today on today next to Home', () => {
     expect(activePlace(phonePlaces({ homeId: 'h1' }, ['home', 'today', 'calendar']), '/calendar', true)).toBe('today')
   })
-  it('leaves today to the calendar when Home is in the bar', () => {
+  it('leaves today to the calendar when Today is not in the bar', () => {
     expect(activePlace(places, '/calendar', true)).toBe('calendar')
   })
 })

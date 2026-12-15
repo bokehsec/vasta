@@ -1,6 +1,8 @@
 // Which places a phone's bottom bar has (390×844, touch): Settings › Appearance lists the five
-// defaults with their icons and move up / move down / remove buttons; removing one takes it out of
-// the bar at once; an object type (a custom "Books") can be added: it is in the bar, opens its page
+// defaults (Today, Tasks, Inbox, Calendar, Search) with their icons and move up / move down / remove
+// buttons; removing one takes it out of the bar at once; Home is offered only when the space has a
+// Home page, then it is in the bar, opens the page and is marked there, and when the Home page is
+// cleared it stays in the list with a note and the bar leaves it out; an object type (a custom "Books") can be added: it is in the bar, opens its page
 // and is marked there; moving it up changes the bar's order; with five places Add is disabled, and
 // the last place cannot be removed; the choice survives a reload, is the same in every space (a type
 // of another space shows nowhere else), and Reset to defaults brings the five back; at desktop width
@@ -61,7 +63,7 @@ async function session(options) {
   const other = await post('/api/spaces', { name: `Menu other ${engine} ${stamp}` })
   const otherTask = (await (await page.request.get(`${base}/api/spaces/${other.id}`)).json()).types.find((t) => t.system === 'task')
   await inSpace(page, books.id)
-  return { context, page, other, otherTask, books }
+  return { context, page, space, other, otherTask, books }
 }
 
 const bar = '[data-phone-bar]'
@@ -119,35 +121,33 @@ async function scenario(name, run, needsSettings = false) {
 
 let current
 try {
-  const { context, page, other, otherTask, books } = await session(phone)
+  const { context, page, space, other, otherTask, books } = await session(phone)
   current = page
   const rowButton = (id, what) => page.locator(`${block} li[data-phone-bar-item="${id}"] ${what}`)
   const enabled = (id, what) => rowButton(id, what).isEnabled()
 
   await scenario('Settings › Appearance has the block with the five defaults, each with an icon and buttons', async () => {
     await settings(page)
-    if ((await listNames(page)).join() !== 'Home,Tasks,Inbox,Calendar,Search') throw new Error(`list: ${await listNames(page)}`)
+    if ((await listNames(page)).join() !== 'Today,Tasks,Inbox,Calendar,Search') throw new Error(`list: ${await listNames(page)}`)
     if ((await page.locator(`${block} li svg`).count()) < 5) throw new Error('the rows have no icons')
-    if ((await enabled('home', '[data-move=up]')) || !(await enabled('home', '[data-move=down]'))) throw new Error('Home: move up should be disabled, move down enabled')
+    if ((await enabled('today', '[data-move=up]')) || !(await enabled('today', '[data-move=down]'))) throw new Error('Today: move up should be disabled, move down enabled')
     if ((await enabled('search', '[data-move=down]')) || !(await enabled('search', '[data-move=up]'))) throw new Error('Search: move down should be disabled, move up enabled')
     if (!(await enabled('inbox', '[data-remove]'))) throw new Error('Remove is disabled with five places')
-    // The test space has no Home page: Today stands in Home's place in the bar, and the Home row says so.
     await barIs(page, 'Today,Tasks,Inbox,Calendar,Search', 'the defaults')
-    const note = await page.locator(`${block} li[data-phone-bar-item=home] [data-note]`).innerText()
-    if (!note.includes('Today')) throw new Error(`the Home row does not say the bar shows Today: ${note}`)
-    if ((await page.locator(`${block} li [data-note]`).count()) !== 1) throw new Error('another row has a note')
+    if ((await page.locator(`${block} li [data-note]`).count()) !== 0) throw new Error('a row has a note, with no Home page chosen')
     await shot(page, 'menu-settings.png')
   }, true)
 
   await scenario('removing a place takes it out of the bar at once', async () => {
-    await rowButton('home', '[data-remove]').click()
-    await barIs(page, 'Tasks,Inbox,Calendar,Search', 'Home removed')
+    await rowButton('today', '[data-remove]').click()
+    await barIs(page, 'Tasks,Inbox,Calendar,Search', 'Today removed')
     if ((await listNames(page)).join() !== 'Tasks,Inbox,Calendar,Search') throw new Error(`list: ${await listNames(page)}`)
   }, true)
 
   await scenario('an object type can be added and is in the bar', async () => {
     const options = await page.locator(`${block} select option`).evaluateAll((els) => els.map((e) => e.textContent.trim()))
-    for (const name of ['Home', 'Today', 'Books']) if (!options.includes(name)) throw new Error(`Add offers ${options}, not ${name}`)
+    for (const name of ['Today', 'Books']) if (!options.includes(name)) throw new Error(`Add offers ${options}, not ${name}`)
+    if (options.includes('Home')) throw new Error(`Add offers Home, but the space has no Home page: ${options}`)
     for (const name of ['Tasks', 'Inbox', 'Calendar', 'Search']) if (options.includes(name)) throw new Error(`Add offers ${name}, which is in the bar`)
     await page.locator(`${block} select`).selectOption({ label: 'Books' })
     await barIs(page, 'Tasks,Inbox,Calendar,Search,Books', 'Books added')
@@ -207,10 +207,54 @@ try {
   await scenario('Reset to defaults brings the five back', async () => {
     await page.locator('[data-phone-bar-reset]').click()
     await barIs(page, 'Today,Tasks,Inbox,Calendar,Search', 'reset')
-    if ((await listNames(page)).join() !== 'Home,Tasks,Inbox,Calendar,Search') throw new Error(`list: ${await listNames(page)}`)
+    if ((await listNames(page)).join() !== 'Today,Tasks,Inbox,Calendar,Search') throw new Error(`list: ${await listNames(page)}`)
     await page.goto(`${base}/inbox`)
     await barIs(page, 'Today,Tasks,Inbox,Calendar,Search', 'reset kept after a reload')
   }, true)
+
+  // A Home page chosen through the API (as Settings › Home does), then cleared again. Home is a
+  // place like the others: in the bar where the space has the page, left out where it has none.
+  const setHome = (objectId) => page.request.put(`${base}/api/auth/me`, { headers, data: { home: { spaceId: space.id, objectId } } })
+  const home = await (await page.request.post(`${base}/api/objects`, { headers, data: { typeId: `page:${space.id}`, title: 'Menu home' } })).json()
+  const withHome = ['today', 'tasks', 'inbox', 'calendar', 'home']
+  const chooseHome = () => page.evaluate((ids) => localStorage.setItem('vasta.phone-bar', JSON.stringify(ids)), withHome)
+  try {
+    await scenario('with a Home page, Add offers Home; it is in the bar, opens the Home page and is marked there', async () => {
+      await setHome(home.id)
+      if (viaSettings) {
+        await settings(page)
+        const options = await page.locator(`${block} select option`).evaluateAll((els) => els.map((e) => e.textContent.trim()))
+        if (!options.includes('Home')) throw new Error(`Add offers ${options}, not Home`)
+        await rowButton('search', '[data-remove]').click()
+        await page.locator(`${block} select`).selectOption({ label: 'Home' })
+      } else {
+        await chooseHome()
+        await inSpace(page, books.id)
+      }
+      await barIs(page, 'Today,Tasks,Inbox,Calendar,Home', 'Home added')
+      await tap(page, place('home'))
+      await until(async () => (await where(page)) === `/o/${home.id}`, 'Home opens the Home page')
+      const marked = await page.evaluate(() => [...document.querySelectorAll('[data-phone-bar] [aria-current=page]')].map((a) => a.dataset.place))
+      if (marked.join() !== 'home') throw new Error(`marked: ${marked}`)
+    })
+
+    await scenario('without a Home page the bar leaves Home out and Settings keeps its row, with a note', async () => {
+      await setHome(null)
+      if (viaSettings) await settings(page)
+      else await inSpace(page, books.id)
+      await barIs(page, 'Today,Tasks,Inbox,Calendar', 'Home left out')
+      if (!viaSettings) return
+      if ((await listIds(page)).join() !== withHome.join()) throw new Error(`list: ${await listIds(page)}`)
+      const note = await page.locator(`${block} li[data-phone-bar-item=home] [data-note]`).innerText()
+      if (note !== 'Not in the bar here: this space has no Home page.') throw new Error(`note: ${note}`)
+      if ((await page.locator(`${block} li [data-note]`).count()) !== 1) throw new Error('another row has a note')
+      await rowButton('home', '[data-remove]').click()
+      await barIs(page, 'Today,Tasks,Inbox,Calendar', 'Home removed')
+      if ((await listIds(page)).includes('home')) throw new Error(`list: ${await listIds(page)}`)
+    })
+  } finally {
+    await setHome(null)
+  }
   await context.close()
 
   // Settings again: only Chromium checks this (see viaSettings).

@@ -16,7 +16,7 @@ interface Row {
   name: string
   icon?: Icon | undefined
   fallback: string
-  /** Said under the name when the bar shows something else in this place. */
+  /** Said under the name when the bar leaves this place out in this space. */
   note?: string | undefined
 }
 
@@ -30,8 +30,8 @@ function row(id: PhonePlaceId): Row {
     return { id, name: type ? typePluralName(type) : t('settings.appearance.phoneBarOtherSpace'), icon: type?.icon, fallback: placeIcons.type }
   }
   const place = id as (typeof BUILT_IN)[number]
-  // Home without a Home page: the bar has Today there (lib/phone-places.ts), unless Today is chosen too.
-  const note = place === 'home' && !homeId.value && !phoneBarIds().includes('today') ? t('settings.appearance.phoneBarHomeNote') : undefined
+  // Home without a Home page stays in the list so it can be moved or removed; the bar leaves it out (lib/phone-places.ts).
+  const note = place === 'home' && !homeId.value ? t('settings.appearance.phoneBarHomeNote') : undefined
   return { id, name: place === 'tasks' ? typePluralName(systemType('task')) || t('common.tasks') : t(BUILT_IN_NAMES[place]), fallback: placeIcons[place], note }
 }
 
@@ -40,7 +40,9 @@ const addable = computed(() => {
   const ids = phoneBarIds()
   // The Task type is the Tasks place.
   const types = workspace.types.filter((type) => type.system !== 'task').map((type) => `type:${type.id}` as const)
-  return [...BUILT_IN, ...types].filter((id) => !ids.includes(id)).map(row)
+  // Home only where the space has a Home page.
+  const built = BUILT_IN.filter((id) => id !== 'home' || homeId.value)
+  return [...built, ...types].filter((id) => !ids.includes(id)).map(row)
 })
 const full = computed(() => chosen.value.length >= PHONE_BAR_MAX)
 

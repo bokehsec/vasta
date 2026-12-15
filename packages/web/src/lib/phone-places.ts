@@ -5,7 +5,7 @@ import type { Id, ObjectType } from '@vasta/core'
 /** A place of the bar: one of these, or `type:<id>` for an object type's page. */
 export type PhonePlaceId = 'home' | 'today' | 'tasks' | 'inbox' | 'calendar' | 'search' | `type:${Id}`
 
-export const defaultPhonePlaces: readonly PhonePlaceId[] = ['home', 'tasks', 'inbox', 'calendar', 'search']
+export const defaultPhonePlaces: readonly PhonePlaceId[] = ['today', 'tasks', 'inbox', 'calendar', 'search']
 
 /** Each built-in place's icon (a type's place has its type's own). */
 export const placeIcons = { home: 'ph:house', today: 'ph:calendar-check', tasks: 'ph:check-circle', inbox: 'ph:tray', calendar: 'ph:calendar-dots', search: 'ph:magnifying-glass', type: 'ph:shapes' } as const
@@ -29,21 +29,14 @@ export interface PhonePlaceContext {
 }
 
 /**
- * The bar's places in order. Home is the space's Home page (Settings › Home); a space without one
- * has Today in its place, since the start page would only open the first pinned item, which may be
- * another place of the bar. A place the space does not have (Tasks without a Task type, a type of
- * another space) is left out. Nothing shows twice: Today chosen too takes Home's slot, and the Task
- * type chosen as a type is Tasks.
+ * The bar's places in order. Home is the space's Home page (Settings › Home). A place the space
+ * does not have (Home without a Home page, Tasks without a Task type, a type of another space) is
+ * left out. Nothing shows twice: the Task type chosen as a type is Tasks.
  */
 export function phonePlaces(context: PhonePlaceContext, ids: readonly PhonePlaceId[] = defaultPhonePlaces): PhonePlace[] {
   const types = new Map((context.types ?? []).map((type) => [type.id, type]))
-  const home: PhonePlace | undefined = context.homeId
-    ? { id: 'home', fallback: placeIcons.home, to: `/o/${context.homeId}` }
-    : ids.includes('today')
-      ? undefined
-      : { id: 'today', fallback: placeIcons.today, to: '/day/today' }
   const all: Record<Exclude<PhonePlaceId, `type:${string}`>, PhonePlace | undefined> = {
-    home,
+    home: context.homeId ? { id: 'home', fallback: placeIcons.home, to: `/o/${context.homeId}` } : undefined,
     today: { id: 'today', fallback: placeIcons.today, to: '/day/today' },
     tasks: context.taskTypeId ? { id: 'tasks', fallback: placeIcons.tasks, to: `/t/${context.taskTypeId}` } : undefined,
     inbox: { id: 'inbox', fallback: placeIcons.inbox, to: '/inbox' },

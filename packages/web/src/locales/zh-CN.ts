@@ -329,7 +329,7 @@ export const zhCN: Messages = {
   'settings.appearance.phoneBarReset': '恢复默认',
   'settings.appearance.phoneBarOtherSpace': '其他空间的类型',
   'settings.appearance.phoneBarHint': '最多五个位置，按此顺序排列。左上角的菜单按钮仍可打开全部内容。',
-  'settings.appearance.phoneBarHomeNote': '在此空间设置主页之前显示“今天”。',
+  'settings.appearance.phoneBarHomeNote': '此处不在栏中：此空间没有主页。',
   'settings.appearance.shortcutsHint': '在应用任意位置按 {keys} 查看。',
 
   // Offline / update banner ---------------------------------------------------

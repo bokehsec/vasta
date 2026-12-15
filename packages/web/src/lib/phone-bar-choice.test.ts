@@ -22,7 +22,7 @@ describe('the phone bar choice on this device', () => {
   it.each([undefined, '', 'broken', '{}', '"home"', '[]', '[1,null]'])('means the defaults for missing or invalid storage (%s)', async (value) => {
     const { phoneBarChoice, phoneBarIds } = await load(storage(value))
     expect(phoneBarChoice.value).toEqual([])
-    expect(phoneBarIds()).toEqual(['home', 'tasks', 'inbox', 'calendar', 'search'])
+    expect(phoneBarIds()).toEqual(['today', 'tasks', 'inbox', 'calendar', 'search'])
   })
 
   it('restores the order after a fresh load', async () => {
@@ -45,7 +45,7 @@ describe('the phone bar choice on this device', () => {
     setPhoneBarChoice([])
     await nextTick()
     expect(saved.data.has(key)).toBe(false)
-    expect(phoneBarIds()).toEqual(['home', 'tasks', 'inbox', 'calendar', 'search'])
+    expect(phoneBarIds()).toEqual(['today', 'tasks', 'inbox', 'calendar', 'search'])
   })
 
   it('cleans a list before keeping it', async () => {

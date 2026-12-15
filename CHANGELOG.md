@@ -8,9 +8,8 @@ GitHub release page.
 
 ### Added
 
-- **A bar along the bottom of a phone.** Home, Tasks, Inbox, Calendar and Search are one tap away
-  at the bottom of the screen, the place you are on marked (a space without a Home page has Today
-  in Home's place); a tap on the one you are on takes you
+- **A bar along the bottom of a phone.** Today, Tasks, Inbox, Calendar and Search are one tap away
+  at the bottom of the screen, the place you are on marked; a tap on the one you are on takes you
   back to the top of its page (the calendar to today). A round New button above it on the right
   makes a new object of the type whose page is open, or asks which type, as New in the sidebar
   does. The bar goes while the keyboard is up, and the menu at the top left still opens the
@@ -18,9 +17,9 @@ GitHub release page.
   ([#NNN](https://github.com/ariedotme/vasta/pull/NNN), @bokehsec)
 
 - **Choose the places in the bottom bar of a phone.** Settings › Appearance has a "Phone bottom bar"
-  block on a phone: put up to five places in the bar, in the order you like, from Home, Today, Tasks,
-  Inbox, Calendar, Search and any of the space's object types (a type shows its icon and name and
-  opens its page), and move or remove them; "Reset to defaults" brings back the usual five. The
+  block on a phone: put up to five places in the bar, in the order you like, from Today, Tasks,
+  Inbox, Calendar, Search, Home (when the space has a Home page) and any of the space's object types
+  (a type shows its icon and name and opens its page), and move or remove them; "Reset to defaults" brings back the usual five. The
   choice is kept on this device, the same in every space; a type shows in the spaces that have it.
   ([#NNN](https://github.com/ariedotme/vasta/pull/NNN), @bokehsec)
 

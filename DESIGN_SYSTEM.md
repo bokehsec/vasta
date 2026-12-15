@@ -36,7 +36,7 @@ are the two places that decide it, so a new menu built on them gets it for free;
 submenu takes the sheet's list place, headed by a Back row. Desktop keeps the anchored pop-up.
 
 **Phone bar**: on a phone `PhoneBar` is fixed along the bottom (`z-20`, under the drawer's `z-30`,
-dialogs' `z-40` and sheets' `z-50`) with Home (Today in a space without a Home page), Tasks, Inbox, Calendar and Search as icon and label,
+dialogs' `z-40` and sheets' `z-50`) with Today, Tasks, Inbox, Calendar and Search as icon and label,
 the open place in `text-accent` and `aria-current="page"` (the list is `lib/phone-places.ts`), and a
 52px round New button above it on the right. Which places it has, and in what order, is the person's choice
 (Settings › Appearance, `PhoneBarSettings`; up to five, at least one, kept per device by `lib/phone-bar-choice.ts`):

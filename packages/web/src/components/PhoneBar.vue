@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The bar along the bottom of a phone: Home, Tasks, Inbox, Calendar and Search, or the places the
+// The bar along the bottom of a phone: Today, Tasks, Inbox, Calendar and Search, or the places the
 // person chose (lib/phone-bar-choice.ts, lib/phone-places.ts),
 // with the round New button above it on the right: on a type's page it makes a new object of that
 // type, as the page's own "+" does; elsewhere it asks which type, as the sidebar's New does. The

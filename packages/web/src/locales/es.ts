@@ -329,7 +329,7 @@ export const es: Messages = {
   'settings.appearance.phoneBarReset': 'Restablecer valores',
   'settings.appearance.phoneBarOtherSpace': 'Un tipo de otro espacio',
   'settings.appearance.phoneBarHint': 'Hasta cinco lugares, en este orden. El botón de menú de arriba a la izquierda sigue abriendo todo.',
-  'settings.appearance.phoneBarHomeNote': 'Muestra Hoy hasta que este espacio tenga una página de inicio.',
+  'settings.appearance.phoneBarHomeNote': 'No está en la barra aquí: este espacio no tiene página de inicio.',
   'settings.appearance.shortcutsHint': '{keys} en cualquier parte de la app.',
 
   // Offline / update banner ---------------------------------------------------

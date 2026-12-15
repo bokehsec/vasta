@@ -329,7 +329,7 @@ export const en = {
   'settings.appearance.phoneBarReset': 'Reset to defaults',
   'settings.appearance.phoneBarOtherSpace': 'A type from another space',
   'settings.appearance.phoneBarHint': 'Up to five places, in this order. The menu button at the top left still opens everything.',
-  'settings.appearance.phoneBarHomeNote': 'Shows Today until this space has a Home page.',
+  'settings.appearance.phoneBarHomeNote': 'Not in the bar here: this space has no Home page.',
   'settings.appearance.shortcutsHint': '{keys} anywhere in the app.',
 
   // Offline / update banner ---------------------------------------------------
