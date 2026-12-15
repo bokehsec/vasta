@@ -14,6 +14,19 @@ function mediaFlag(query: string) {
 export const isPhone = mediaFlag('(max-width: 767px)')
 export const isTouch = mediaFlag('(hover: none)')
 
+/**
+ * How far the on-screen keyboard (or anything else shrinking the visual viewport from below) covers
+ * the page, in px; 0 when it is down. A bottom sheet sits above it. Pinch or focus zoom (scale other
+ * than 1) also shrinks the visual viewport but is not a keyboard: it reads 0.
+ */
+export const keyboardInset = ref(0)
+if (typeof window !== 'undefined' && window.visualViewport) {
+  const viewport = window.visualViewport
+  const update = () => (keyboardInset.value = viewport.scale !== 1 ? 0 : Math.max(0, Math.round(window.innerHeight - viewport.height - viewport.offsetTop)))
+  viewport.addEventListener('resize', update)
+  viewport.addEventListener('scroll', update)
+}
+
 /** The page runs as an installed Home Screen app (no browser bar), not in a browser tab. */
 export function isInstalledApp() {
   if (typeof window === 'undefined') return false

@@ -6,6 +6,15 @@ GitHub release page.
 
 ## Unreleased
 
+### Changed
+
+- **Menus on a phone come up from the bottom.** The small pop-up menus and pickers (a page's More
+  menu, Sort, Group, date and property pickers, right-click and long-press menus) are now a sheet
+  along the bottom of the screen, within reach of your thumb: a grab handle, rows at least 44px
+  high and a dimmed page behind it. Tap the dimmed area, pull the handle down, or press Back to
+  close it; a submenu slides in with a Back row at its top. On a larger screen nothing changes.
+  ([#NNN](https://github.com/ariedotme/vasta/pull/NNN), @bokehsec)
+
 ## 0.16.0 (2026-12-14)
 
 > **Check your scripts if they call the MCP tools** (directly, or with `vasta tool`). Agents read
