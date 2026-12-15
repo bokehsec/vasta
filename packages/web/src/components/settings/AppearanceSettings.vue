@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Language, regional formats, theme, block spacing, page width and how type icons look, on this device; and the keyboard shortcuts.
+// Language, regional formats, theme, block spacing, page width, how type icons look and (on a phone) the bottom bar's places, on this device; and the keyboard shortcuts.
 import { computed } from 'vue'
 import {
   autoRegion,
@@ -21,10 +21,12 @@ import {
 import { pageWidth, PAGE_WIDTH_OPTIONS, type PageWidth } from '../../lib/page-width.ts'
 import { keysOf } from '../../lib/shortcuts.ts'
 import { ui } from '../../lib/state.ts'
+import { isPhone } from '../../lib/viewport.ts'
 import { blockSpacing, iconStyle, theme, THEME_ICONS, type IconStyle, type Theme } from '../../lib/theme.ts'
 import TypeIcon from '../TypeIcon.vue'
 import { iconBoxClasses, iconTextClasses } from '../../lib/colors.ts'
 import AppIcon from '../AppIcon.vue'
+import PhoneBarSettings from './PhoneBarSettings.vue'
 import SettingsSection from './SettingsSection.vue'
 import { label, secondary } from './styles.ts'
 
@@ -145,6 +147,7 @@ const WIDTH_KEYS: Record<PageWidth, MessageKey> = {
           </button>
         </div>
       </div>
+      <PhoneBarSettings v-if="isPhone" />
       <div>
         <span :class="label">{{ t('settings.appearance.typeIcons') }}</span>
         <div class="mt-1.5 grid gap-2 sm:grid-cols-2" role="radiogroup" :aria-label="t('settings.appearance.typeIcons')">

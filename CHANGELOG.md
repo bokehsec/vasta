@@ -17,6 +17,13 @@ GitHub release page.
   sidebar. Search moved from the top bar into it. On a larger screen nothing changes.
   ([#NNN](https://github.com/ariedotme/vasta/pull/NNN), @bokehsec)
 
+- **Choose the places in the bottom bar of a phone.** Settings › Appearance has a "Phone bottom bar"
+  block on a phone: put up to five places in the bar, in the order you like, from Home, Today, Tasks,
+  Inbox, Calendar, Search and any of the space's object types (a type shows its icon and name and
+  opens its page), and move or remove them; "Reset to defaults" brings back the usual five. The
+  choice is kept on this device, the same in every space; a type shows in the spaces that have it.
+  ([#NNN](https://github.com/ariedotme/vasta/pull/NNN), @bokehsec)
+
 ### Changed
 
 - **Menus on a phone come up from the bottom.** The small pop-up menus and pickers (a page's More

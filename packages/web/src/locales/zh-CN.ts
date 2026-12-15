@@ -322,6 +322,13 @@ export const zhCN: Messages = {
   'settings.appearance.typeIcons': '类型图标',
   'settings.appearance.iconBoxed': '彩色方块背景',
   'settings.appearance.iconPlain': '仅显示图标',
+  'settings.appearance.phoneBar': '手机底部栏（仅限此设备）',
+  'settings.appearance.phoneBarAdd': '添加位置',
+  'settings.appearance.phoneBarChoose': '选择位置…',
+  'settings.appearance.phoneBarFull': '移除一个位置以腾出空间（最多 {max} 个）',
+  'settings.appearance.phoneBarReset': '恢复默认',
+  'settings.appearance.phoneBarOtherSpace': '其他空间的类型',
+  'settings.appearance.phoneBarHint': '最多五个位置，按此顺序排列。左上角的菜单按钮仍可打开全部内容。',
   'settings.appearance.shortcutsHint': '在应用任意位置按 {keys} 查看。',
 
   // Offline / update banner ---------------------------------------------------

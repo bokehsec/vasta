@@ -322,6 +322,13 @@ export const ja: Messages = {
   'settings.appearance.typeIcons': 'タイプアイコン',
   'settings.appearance.iconBoxed': 'カラー枠付き',
   'settings.appearance.iconPlain': 'アイコンのみ',
+  'settings.appearance.phoneBar': '電話の下部バー（このデバイス）',
+  'settings.appearance.phoneBarAdd': '場所を追加',
+  'settings.appearance.phoneBarChoose': '場所を選択…',
+  'settings.appearance.phoneBarFull': '場所を外して空きを作る（最大 {max} 件）',
+  'settings.appearance.phoneBarReset': '初期設定に戻す',
+  'settings.appearance.phoneBarOtherSpace': '別のスペースのタイプ',
+  'settings.appearance.phoneBarHint': '最大 5 件、この順に並びます。左上のメニューボタンからは引き続きすべて開けます。',
   'settings.appearance.shortcutsHint': 'アプリ内のどこからでも {keys} で開けます。',
 
   // Offline / update banner ---------------------------------------------------

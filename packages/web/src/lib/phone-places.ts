@@ -1,39 +1,61 @@
-// The places in the bottom bar of a phone (PhoneBar). A fixed list for now; it is kept as ids so a
-// later change can let people choose and order them without touching the bar.
-import type { Id } from '@vasta/core'
+// The places in the bottom bar of a phone (PhoneBar). They are kept as ids, so each person can
+// choose and order them (lib/phone-bar-choice.ts) without touching the bar.
+import type { Id, ObjectType } from '@vasta/core'
 
-export type PhonePlaceId = 'home' | 'today' | 'tasks' | 'inbox' | 'calendar' | 'search'
+/** A place of the bar: one of these, or `type:<id>` for an object type's page. */
+export type PhonePlaceId = 'home' | 'today' | 'tasks' | 'inbox' | 'calendar' | 'search' | `type:${Id}`
 
 export const defaultPhonePlaces: readonly PhonePlaceId[] = ['home', 'tasks', 'inbox', 'calendar', 'search']
+
+/** Each built-in place's icon (a type's place has its type's own). */
+export const placeIcons = { home: 'ph:house', today: 'ph:calendar-check', tasks: 'ph:check-circle', inbox: 'ph:tray', calendar: 'ph:calendar-dots', search: 'ph:magnifying-glass', type: 'ph:shapes' } as const
+
+export type PhoneType = Pick<ObjectType, 'id' | 'icon' | 'pluralName' | 'system'>
 
 export interface PhonePlace {
   id: PhonePlaceId
   fallback: string
   /** Where it goes; none: it opens something (Search). */
   to?: string
+  /** The type a `type:<id>` place is: its icon and name. */
+  type?: PhoneType
 }
 
-/** What a place's address depends on: the space's Home page and its Task type, when it has them. */
+/** What a place's address depends on: the space's Home page and Task type, when it has them, and its types. */
 export interface PhonePlaceContext {
   homeId?: Id | undefined
   taskTypeId?: Id | undefined
+  types?: readonly PhoneType[] | undefined
 }
 
 /**
  * The bar's places in order. Home is the space's Home page (Settings › Home); a space without one
  * has Today in its place, since the start page would only open the first pinned item, which may be
- * another place of the bar. A place the space does not have (Tasks without a Task type) is left out.
+ * another place of the bar. A place the space does not have (Tasks without a Task type, a type of
+ * another space) is left out. Nothing shows twice: Today chosen too takes Home's slot, and the Task
+ * type chosen as a type is Tasks.
  */
 export function phonePlaces(context: PhonePlaceContext, ids: readonly PhonePlaceId[] = defaultPhonePlaces): PhonePlace[] {
-  const all: Record<PhonePlaceId, PhonePlace | undefined> = {
-    home: context.homeId ? { id: 'home', fallback: 'ph:house', to: `/o/${context.homeId}` } : { id: 'today', fallback: 'ph:calendar-check', to: '/day/today' },
-    today: undefined,
-    tasks: context.taskTypeId ? { id: 'tasks', fallback: 'ph:check-circle', to: `/t/${context.taskTypeId}` } : undefined,
-    inbox: { id: 'inbox', fallback: 'ph:tray', to: '/inbox' },
-    calendar: { id: 'calendar', fallback: 'ph:calendar-dots', to: '/calendar' },
-    search: { id: 'search', fallback: 'ph:magnifying-glass' },
+  const types = new Map((context.types ?? []).map((type) => [type.id, type]))
+  const home: PhonePlace | undefined = context.homeId
+    ? { id: 'home', fallback: placeIcons.home, to: `/o/${context.homeId}` }
+    : ids.includes('today')
+      ? undefined
+      : { id: 'today', fallback: placeIcons.today, to: '/day/today' }
+  const all: Record<Exclude<PhonePlaceId, `type:${string}`>, PhonePlace | undefined> = {
+    home,
+    today: { id: 'today', fallback: placeIcons.today, to: '/day/today' },
+    tasks: context.taskTypeId ? { id: 'tasks', fallback: placeIcons.tasks, to: `/t/${context.taskTypeId}` } : undefined,
+    inbox: { id: 'inbox', fallback: placeIcons.inbox, to: '/inbox' },
+    calendar: { id: 'calendar', fallback: placeIcons.calendar, to: '/calendar' },
+    search: { id: 'search', fallback: placeIcons.search },
   }
-  return ids.flatMap((id) => all[id] ?? [])
+  return ids.flatMap((id): PhonePlace | PhonePlace[] => {
+    if (!id.startsWith('type:')) return all[id as keyof typeof all] ?? []
+    const type = types.get(id.slice('type:'.length))
+    const isTasks = type && type.id === context.taskTypeId && ids.includes('tasks')
+    return type && !isTasks ? [{ id, fallback: placeIcons.type, to: `/t/${type.id}`, type }] : []
+  })
 }
 
 /**

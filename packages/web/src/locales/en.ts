@@ -322,6 +322,13 @@ export const en = {
   'settings.appearance.typeIcons': 'Type icons',
   'settings.appearance.iconBoxed': 'In a colored square',
   'settings.appearance.iconPlain': 'Icon only',
+  'settings.appearance.phoneBar': 'Phone bottom bar, on this device',
+  'settings.appearance.phoneBarAdd': 'Add a place',
+  'settings.appearance.phoneBarChoose': 'Choose a place…',
+  'settings.appearance.phoneBarFull': 'Remove a place to make room (up to {max})',
+  'settings.appearance.phoneBarReset': 'Reset to defaults',
+  'settings.appearance.phoneBarOtherSpace': 'A type from another space',
+  'settings.appearance.phoneBarHint': 'Up to five places, in this order. The menu button at the top left still opens everything.',
   'settings.appearance.shortcutsHint': '{keys} anywhere in the app.',
 
   // Offline / update banner ---------------------------------------------------

@@ -322,6 +322,13 @@ export const es: Messages = {
   'settings.appearance.typeIcons': 'Iconos de tipo',
   'settings.appearance.iconBoxed': 'En un cuadrado de color',
   'settings.appearance.iconPlain': 'Solo icono',
+  'settings.appearance.phoneBar': 'Barra inferior del teléfono, en este dispositivo',
+  'settings.appearance.phoneBarAdd': 'Añadir un lugar',
+  'settings.appearance.phoneBarChoose': 'Elige un lugar…',
+  'settings.appearance.phoneBarFull': 'Quita un lugar para hacer sitio (hasta {max})',
+  'settings.appearance.phoneBarReset': 'Restablecer valores',
+  'settings.appearance.phoneBarOtherSpace': 'Un tipo de otro espacio',
+  'settings.appearance.phoneBarHint': 'Hasta cinco lugares, en este orden. El botón de menú de arriba a la izquierda sigue abriendo todo.',
   'settings.appearance.shortcutsHint': '{keys} en cualquier parte de la app.',
 
   // Offline / update banner ---------------------------------------------------

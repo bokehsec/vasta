@@ -322,6 +322,13 @@ export const ptBR: Messages = {
   'settings.appearance.typeIcons': 'Ícones dos tipos',
   'settings.appearance.iconBoxed': 'Em quadrado colorido',
   'settings.appearance.iconPlain': 'Apenas ícone',
+  'settings.appearance.phoneBar': 'Barra inferior do telefone, neste dispositivo',
+  'settings.appearance.phoneBarAdd': 'Adicionar um lugar',
+  'settings.appearance.phoneBarChoose': 'Escolha um lugar…',
+  'settings.appearance.phoneBarFull': 'Remova um lugar para abrir espaço (até {max})',
+  'settings.appearance.phoneBarReset': 'Restaurar padrões',
+  'settings.appearance.phoneBarOtherSpace': 'Um tipo de outro espaço',
+  'settings.appearance.phoneBarHint': 'Até cinco lugares, nesta ordem. O botão de menu no canto superior esquerdo continua abrindo tudo.',
   'settings.appearance.shortcutsHint': '{keys} em qualquer lugar do app.',
 
   // Offline / update banner ---------------------------------------------------
