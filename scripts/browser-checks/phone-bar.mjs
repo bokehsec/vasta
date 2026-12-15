@@ -1,4 +1,4 @@
-// The bottom bar of a phone (390×844, touch): Home (Today while the space has no Home page), Tasks,
+// The bottom bar of a phone (390×844, touch): Today, Tasks,
 // Inbox, Calendar and Search along the bottom, the place you are on marked; each place opens its page; Search opens ⌘K and the top bar
 // has no search button; the round New button above the bar makes a Task on the Tasks page and
 // elsewhere asks for a type, as the sidebar's New does; the last row of a long list scrolls clear of
@@ -95,7 +95,6 @@ try {
   await scenario('the bar shows the five places along the bottom and marks the one you are on', async () => {
     await page.locator(bar).waitFor({ timeout: 5000 })
     const names = await page.locator(`${bar} [data-place]`).evaluateAll((els) => els.map((e) => e.textContent.trim()))
-    // The test space has no Home page: Today stands in its place.
     if (names.join() !== 'Today,Tasks,Inbox,Calendar,Search') throw new Error(`places: ${names}`)
     const b = await box(page, bar)
     if (Math.abs(b.y + b.height - 844) > 1 || Math.abs(b.width - 390) > 1) throw new Error(`the bar is not along the bottom: ${JSON.stringify(b)}`)
@@ -106,7 +105,7 @@ try {
     await shot(page, 'bar-tasks.png')
   })
 
-  await scenario('each place opens its page and takes the mark; Today is the calendar on today, Home the Home page once one is chosen', async () => {
+  await scenario('each place opens its page and takes the mark; Today is the calendar on today, and choosing a Home page changes nothing', async () => {
     await tap(page, place('inbox'))
     await until(async () => (await where(page)) === '/inbox', 'Inbox opens')
     if ((await mark()).join() !== 'inbox') throw new Error(`marked: ${await mark()}`)
@@ -120,17 +119,14 @@ try {
     await until(async () => (await where(page)).startsWith('/calendar?view=day'), 'Today opens the day')
     await until(async () => (await mark()).join() === 'today', 'Today takes the mark, not Calendar')
     await shot(page, 'bar-today.png')
-    // With a Home page chosen (as Settings › Home does), Home is the first place and opens it.
+    // The bar is the same with a Home page chosen (as Settings › Home does): Home is a place to add, not a stand-in.
     const spaceId = taskTypeId.split(':')[1]
     const home = await (await page.request.post(`${base}/api/objects`, { headers: { 'x-requested-with': 'vasta' }, data: { typeId: `page:${spaceId}`, title: 'Bar home' } })).json()
     await page.request.put(`${base}/api/auth/me`, { headers: { 'x-requested-with': 'vasta' }, data: { home: { spaceId, objectId: home.id } } })
     await page.reload()
-    await page.locator(place('home')).waitFor({ timeout: 10000 })
-    if ((await page.locator(place('today')).count()) !== 0) throw new Error('Today is still in the bar beside Home')
-    await tap(page, place('home'))
-    await until(async () => (await where(page)) === `/o/${home.id}`, 'Home opens the Home page')
-    if ((await mark()).join() !== 'home') throw new Error(`marked: ${await mark()}`)
-    await shot(page, 'bar-home.png')
+    await page.locator(place('today')).waitFor({ timeout: 10000 })
+    const names = await page.locator(`${bar} [data-place]`).evaluateAll((els) => els.map((e) => e.textContent.trim()))
+    if (names.join() !== 'Today,Tasks,Inbox,Calendar,Search') throw new Error(`places with a Home page: ${names}`)
     await page.request.put(`${base}/api/auth/me`, { headers: { 'x-requested-with': 'vasta' }, data: { home: { spaceId, objectId: null } } })
     await page.reload()
     await page.locator(place('today')).waitFor({ timeout: 10000 })

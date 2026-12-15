@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The bar along the bottom of a phone: Home, Tasks, Inbox, Calendar and Search (lib/phone-places.ts),
+// The bar along the bottom of a phone: Today, Tasks, Inbox, Calendar and Search (lib/phone-places.ts),
 // with the round New button above it on the right: on a type's page it makes a new object of that
 // type, as the page's own "+" does; elsewhere it asks which type, as the sidebar's New does. The
 // drawer (z-30) and dialogs and sheets (z-40, z-50) cover both. Hidden while the on-screen keyboard
@@ -8,7 +8,6 @@ import { computed, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import type { ObjectType } from '@vasta/core'
 import { createObject, isTodayRoute } from '../lib/actions.ts'
-import { homeId } from '../lib/home.ts'
 import { t, typeName, typePluralName } from '../lib/i18n.ts'
 import { activePlace, BAR_HEIGHT, NEW_BUTTON_ROOM, phonePlaces, type PhonePlace } from '../lib/phone-places.ts'
 import { systemType, typesById, ui } from '../lib/state.ts'
@@ -20,10 +19,10 @@ import TypePicker from './TypePicker.vue'
 const route = useRoute()
 const router = useRouter()
 
-const places = computed(() => phonePlaces({ homeId: homeId.value, taskTypeId: systemType('task')?.id }))
+const places = computed(() => phonePlaces({ taskTypeId: systemType('task')?.id }))
 const current = computed(() => activePlace(places.value, route.path, isTodayRoute(route)))
 const label = (place: PhonePlace) =>
-  place.id === 'tasks' ? typePluralName(systemType('task')) : t(({ home: 'common.home', today: 'common.today', inbox: 'common.inbox', calendar: 'common.calendar', search: 'common.search' } as const)[place.id as 'home'])
+  place.id === 'tasks' ? typePluralName(systemType('task')) : t(({ today: 'common.today', inbox: 'common.inbox', calendar: 'common.calendar', search: 'common.search' } as const)[place.id as 'today'])
 
 /** The place showing, tapped again, goes back to its start (the calendar to today) or to its top; neither adds a step for Back. */
 function again(event: MouseEvent, place: PhonePlace) {
