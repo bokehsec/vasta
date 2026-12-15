@@ -6,7 +6,7 @@ import type { BoardSettings, CardLayout, CardSettings, Id, ListSettings, ObjectR
 import { addSelectOption, setProperty } from '../lib/actions.ts'
 import { resolveCard } from '../lib/cards.ts'
 import { chip } from '../lib/colors.ts'
-import { columnWidth, listFields, MIN_COLUMN_WIDTH, rowFields, tableColumns, tableSettings, type Column } from '../lib/columns.ts'
+import { columnWidth, listFields, MIN_COLUMN_WIDTH, rowFields, rowFieldsFromTable, tableColumns, tableSettings, type Column } from '../lib/columns.ts'
 import { displayTitle, formatDate, formatRelative } from '../lib/format.ts'
 import { formatLocale, t, typeName } from '../lib/i18n.ts'
 import { groupObjects, NO_VALUE, typesOf, type Group } from '../lib/query.ts'
@@ -21,7 +21,10 @@ import PersonChip from './PersonChip.vue'
 import PropertyDisplay from './PropertyDisplay.vue'
 import PropertyValueEditor from './PropertyValueEditor.vue'
 import ObjectLink from './ObjectLink.vue'
+import ObjectRows from './ObjectRows.vue'
+import RowField from './RowField.vue'
 import { VIEW_OPENS } from '../lib/open.ts'
+import { isPhone } from '../lib/viewport.ts'
 
 const props = defineProps<{
   objects: ObjectSummary[]
@@ -43,6 +46,8 @@ const props = defineProps<{
   openIn?: ViewOpenIn
   /** Shown where nothing should change (a whiteboard card, a page that cannot be edited): property cells do not edit. */
   readonly?: boolean
+  /** On a phone a table is drawn as rows, unless the person chose the table for this view (lib/phone-table.ts). */
+  phoneTable?: boolean
 }>()
 const emit = defineEmits<{
   menu: [event: MouseEvent, object: ObjectSummary]
@@ -83,6 +88,9 @@ const vNear: Directive<HTMLElement & { near?: IntersectionObserver }, () => void
 const resized = ref<Record<string, number>>({})
 watch(() => props.table, () => (resized.value = {}))
 const columns = computed(() => tableColumns(props.table, props.typeIds).filter((c) => !c.hidden))
+// The one place that decides a table is rows: every table (a type's view, a query, one embedded in a page) goes through here.
+const phoneRows = computed(() => isPhone.value && props.layout === 'table' && !props.phoneTable)
+const tableRowFields = computed(() => rowFieldsFromTable(columns.value))
 const widthOf = (column: Column) => resized.value[column.field] ?? columnWidth(column)
 const tableWidth = computed(() => columns.value.reduce((sum, c) => sum + widthOf(c), 0))
 
@@ -234,18 +242,7 @@ const cardGridClass = computed(() => {
               <span class="min-w-0 flex-1 font-medium" :class="list.wrap ? 'break-words' : 'truncate'">{{ displayTitle(object, typeOf(object)) }}</span>
             </ObjectLink>
             <div v-if="fieldsOf(object).length" class="flex w-full min-w-0 items-center gap-3 overflow-hidden pl-9 @lg:w-auto @lg:max-w-[60%] @lg:pl-0" @click.stop @mousedown.stop>
-              <span v-for="field in fieldsOf(object)" :key="field.field" :data-row-field="field.field" class="inline-flex min-w-0 items-center gap-1 overflow-hidden text-xs text-ink-soft [&_span]:min-w-0 [&_span]:truncate" :title="field.label">
-                <AppIcon :fallback="field.icon" :size="12" class="shrink-0 text-ink-faint" />
-                <span v-if="field.field === 'tags' || field.field === 'collections'" class="flex gap-1 overflow-hidden">
-                  <ObjectChip v-for="id in field.field === 'tags' ? object.tagIds : object.collectionIds" :key="id" :id="id" :tag="field.field === 'tags'" />
-                </span>
-                <span v-else-if="field.field === 'type'" class="truncate">{{ typeOf(object) ? typeName(typeOf(object)!) : '' }}</span>
-                <span v-else-if="field.field === 'createdAt' || field.field === 'updatedAt'" class="truncate">{{ formatRelative(object[field.field]) }}</span>
-                <span v-else-if="field.field === 'createdVia' || field.field === 'updatedVia'" class="truncate">{{ object[field.field] }}</span>
-                <span v-else-if="field.field === 'date'" class="truncate">{{ object.date ? formatDate(object.date) : '' }}</span>
-                <span v-else-if="field.field === 'host'" class="truncate">{{ object.media?.host?.replace(/^www\./, '') }}</span>
-                <PropertyDisplay v-else-if="field.def" :def="field.def" :value="object.props[field.field]" :object="object" :wrap="false" />
-              </span>
+              <RowField v-for="field in fieldsOf(object)" :key="field.field" :object="object" :field="field" />
             </div>
           </div>
           <ObjectLink v-else :id="object.id" data-list-row class="flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-hover" @contextmenu="emit('menu', $event, object)">
@@ -258,6 +255,9 @@ const cardGridClass = computed(() => {
           </ObjectLink>
         </template>
       </div>
+
+      <!-- A phone's table: rows with the whole title and the table's fields under it. -->
+      <ObjectRows v-else-if="phoneRows" :objects="shown(group)" :fields="tableRowFields" @menu="(event, object) => emit('menu', event, object)" />
 
       <!-- Table: fixed column widths; the last, empty column takes the space left. -->
       <div v-else-if="layout === 'table'" class="overflow-x-auto rounded-xl border border-line">

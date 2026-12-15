@@ -46,6 +46,18 @@ are only the safe area while the bar is hidden: with the on-screen keyboard
 up (`keyboardInset` over 80px, then `lib/keyboard.ts` makes its own room). Whiteboards and dashboards
 fill `<main>` above the bar, and a board in full screen (`z-40`) covers it.
 
+**Phone rows**: on a phone a `table` layout is drawn as rows (`ObjectRows`; `ObjectCollection`'s
+`phoneRows` is the one place that decides it, so a type's view, a query and an embedded query all follow):
+line 1 the type icon and the whole title (`font-medium`, `line-clamp-2`), line 2 the table's visible
+columns in its order as `text-xs` values (`RowField`, the renderer list rows use; empty values skipped, no
+headers). A tap anywhere on the row opens the object; values do not edit in place. A view can choose the
+real table instead on this device (`lib/phone-table.ts`, the Columns menu's "Show as a table on this phone").
+
+**Phone board**: without swimlanes a board's columns are `w-[85vw]` with CSS scroll snap (`snap-x
+snap-mandatory`, off while a card or column is dragged), so one column fills the screen and a sliver of the
+next shows; above the board a row of 44px chips (`border-ink bg-ink` for the column in view) names each
+column with its count, and a tap scrolls to it.
+
 **Sidebar top**: Calendar, Inbox and Tasks (⌘1, ⌘2, ⌘3, in that order), the places visited every
 day, above the user's sections; Tasks is never listed again among the types. Today is not a row:
 ⌘D ("day"), G then T.

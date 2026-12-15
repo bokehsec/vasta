@@ -825,6 +825,7 @@ export const en = {
   'views.showColumn': 'Show column',
   'views.hideColumn': 'Hide column',
   'views.resetColumns': 'Reset columns',
+  'views.showAsTable': 'Show as a table on this phone',
   'views.fieldsAfterTitle': 'Fields after the title',
   'views.showField': 'Show field',
   'views.hideField': 'Hide field',

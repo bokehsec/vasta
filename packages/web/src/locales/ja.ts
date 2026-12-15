@@ -825,6 +825,7 @@ export const ja: Messages = {
   'views.showColumn': '列を表示',
   'views.hideColumn': '列を非表示',
   'views.resetColumns': '列をリセット',
+  'views.showAsTable': 'このスマートフォンで表として表示',
   'views.fieldsAfterTitle': 'タイトルの後に表示する項目',
   'views.showField': '項目を表示',
   'views.hideField': '項目を非表示',

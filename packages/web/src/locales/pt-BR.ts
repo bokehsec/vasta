@@ -825,6 +825,7 @@ export const ptBR: Messages = {
   'views.showColumn': 'Mostrar coluna',
   'views.hideColumn': 'Ocultar coluna',
   'views.resetColumns': 'Redefinir colunas',
+  'views.showAsTable': 'Mostrar como tabela neste celular',
   'views.fieldsAfterTitle': 'Campos após o título',
   'views.showField': 'Mostrar campo',
   'views.hideField': 'Ocultar campo',

@@ -19,6 +19,7 @@ import TypeSettings from '../components/TypeSettings.vue'
 import { deleteObjectFlow, deleteTypeFlow, isInSidebar, pinItems, pinMenu, removeFromSidebar } from '../lib/actions.ts'
 import { api } from '../lib/api.ts'
 import { onChange } from '../lib/events.ts'
+import { phoneTableOn } from '../lib/phone-table.ts'
 import { clone } from '../lib/clone.ts'
 import { chip } from '../lib/colors.ts'
 import { displayTitle } from '../lib/format.ts'
@@ -676,7 +677,7 @@ async function newMenu(event: MouseEvent) {
         </template>
       </PopoverMenu>
       <PopoverMenu v-model:open="columnsOpen" :anchor="columnsAnchor" placement="bottom-end" width="17rem">
-        <ColumnsMenu v-if="view.layout === 'table'" :table="view.table" :type-ids="[id]" @update="updateView({ table: $event })" />
+        <ColumnsMenu v-if="view.layout === 'table'" :table="view.table" :type-ids="[id]" :view="{ typeId: id, viewId: view.id }" @update="updateView({ table: $event })" />
         <ListFieldsMenu v-else-if="view.layout === 'list'" :list="view.list" :type-ids="[id]" @update="updateView({ list: $event })" />
       </PopoverMenu>
       <PopoverMenu v-model:open="layoutOpen" :anchor="layoutAnchor" placement="bottom-end" width="15rem">
@@ -728,6 +729,7 @@ async function newMenu(event: MouseEvent) {
       :cards="view.cards"
       :manual="manual"
       :open-in="view.openIn"
+      :phone-table="phoneTableOn(id, view.id)"
       @table="updateView({ table: $event })"
       @board="updateView({ board: $event })"
       @manual="updateView({ sort: undefined })"

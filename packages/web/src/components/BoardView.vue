@@ -3,13 +3,15 @@
 // field. Cards keep a manual order (core rank.ts) while `manual`, move by dragging (lib/board.ts:
 // a mouse at once, a finger after a long press), and are made with "+" at the bottom of a column.
 // Columns fold, lanes collapse, both reorder by dragging their handle or via their menu, and
-// columns can have a WIP limit; all are saved on the view's settings (`board`).
-import { computed, nextTick, ref } from 'vue'
+// columns can have a WIP limit; all are saved on the view's settings (`board`). On a phone (without
+// swimlanes) a column is nearly the screen wide and the board snaps from one to the next, with a row
+// of chips above, one per column, that jumps to it.
+import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
 import type { BoardSettings, Id, ObjectRecord, ObjectSummary } from '@vasta/core'
 import { RANK_PROPERTY_ID, byRank, rankOf, rankBetween } from '@vasta/core'
 import { createObject } from '../lib/actions.ts'
 import { boardDrag, moveCard, pressCard, pressSection, sectionDrag, type BoardAxis, type CardTarget } from '../lib/board.ts'
-import { moveKey, orderGroups, shiftKey, toggleKey } from '../lib/board-sections.ts'
+import { moveKey, nearestColumn, orderGroups, shiftKey, toggleKey } from '../lib/board-sections.ts'
 import { resolveCard } from '../lib/cards.ts'
 import { chip } from '../lib/colors.ts'
 import { displayTitle } from '../lib/format.ts'
@@ -17,6 +19,7 @@ import { t } from '../lib/i18n.ts'
 import { openMenuAt, promptDialog, type MenuItem } from '../lib/overlays.ts'
 import { groupObjects, isDateField, movableField, NO_VALUE, placeInGroup, typesOf, type Group } from '../lib/query.ts'
 import { lastError, summaryOf, typesById } from '../lib/state.ts'
+import { isPhone } from '../lib/viewport.ts'
 import AppIcon from './AppIcon.vue'
 import ObjectCard from './ObjectCard.vue'
 import ObjectChip from './ObjectChip.vue'
@@ -38,6 +41,9 @@ const emit = defineEmits<{
   /** A card was dropped among others while the view sorts by a field: it should go back to the manual order. */
   manual: []
 }>()
+
+/** Space left of a column when it snaps into place, px (scroll-pl-3). */
+const SNAP_PAD = 12
 
 const types = computed(() => typesOf(props.typeIds))
 const typeOf = (object: ObjectSummary) => typesById.value.get(object.typeId)
@@ -70,6 +76,30 @@ function cell(column: Group, lane: Group): ObjectSummary[] {
   const items = laneField.value ? column.items.filter((o) => inLane.has(o.id)) : column.items
   return props.manual ? byRank(items) : items
 }
+
+// A phone: one column at a time ------------------------------------------------
+const oneColumn = computed(() => isPhone.value && !laneField.value)
+const scroller = ref<HTMLElement | null>(null)
+const columnEls = new Map<string, HTMLElement>()
+const columnRef = (key: string) => (el: unknown) => (el instanceof HTMLElement ? columnEls.set(key, el) : columnEls.delete(key))
+const current = ref('')
+const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+function showColumn(column: Group) {
+  current.value = column.key
+  columnEls.get(column.key)?.scrollIntoView({ inline: 'start', block: 'nearest', behavior: reduced ? 'auto' : 'smooth' })
+}
+/** The column at the board's left edge (less the padding the snap leaves) is the one in view. */
+let frame = 0
+function onScroll() {
+  if (!oneColumn.value || frame) return
+  frame = requestAnimationFrame(() => {
+    frame = 0
+    const edge = (scroller.value?.getBoundingClientRect().left ?? 0) + SNAP_PAD
+    current.value = nearestColumn([...columnEls].map(([key, el]) => [key, el.getBoundingClientRect().left]), edge)
+  })
+}
+onBeforeUnmount(() => cancelAnimationFrame(frame))
+const inView = computed(() => current.value || columns.value[0]?.key)
 
 // Columns & lanes: folding, collapsing, ordering and WIP limits ----------------
 const collapsed = computed(() => new Set(props.board?.collapsed ?? []))
@@ -271,7 +301,29 @@ async function addCard(column: Group, lane: Group) {
 </script>
 
 <template>
-  <div class="overflow-x-auto pb-4" data-drag-scroll data-board-root>
+  <div>
+    <nav v-if="oneColumn && columns.length > 1" class="-mx-1 mb-2 flex gap-1.5 overflow-x-auto px-1 pb-1" :aria-label="t('views.columns')" data-board-chips>
+      <button
+        v-for="column in columns"
+        :key="column.key"
+        class="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm"
+        :class="inView === column.key ? 'border-ink bg-ink text-surface' : 'border-line text-ink-soft'"
+        :aria-current="inView === column.key || undefined"
+        :data-board-chip="column.key"
+        @click="showColumn(column)"
+      >
+        {{ groupTitle(column) || t('object.none') }}<span class="tabular-nums opacity-70">{{ column.items.length }}</span>
+      </button>
+    </nav>
+    <!-- Snapping is off while a card or column is dragged: it would pull the board back under the finger. -->
+    <div
+      ref="scroller"
+      class="overflow-x-auto pb-4"
+      :class="oneColumn && !boardDrag.active && !sectionDrag.active ? 'snap-x snap-mandatory scroll-pl-3' : ''"
+      data-drag-scroll
+      data-board-root
+      @scroll.passive="onScroll"
+    >
     <div class="inline-flex min-w-full flex-col gap-3">
       <!-- With swimlanes, column headers sit in their own top row so collapsing any lane (even the first) keeps them visible. -->
       <div v-if="laneField" class="flex gap-3">
@@ -380,10 +432,12 @@ async function addCard(column: Group, lane: Group) {
             <section
               v-for="(column, colIndex) in columns"
               :key="column.key"
+              :ref="columnRef(column.key)"
               :data-board-col-header="!laneField ? column.key : undefined"
               class="relative flex shrink-0 flex-col rounded-xl bg-raised ring-1 ring-line"
               :class="[
-                collapsed.has(column.key) ? 'w-11 p-1.5' : `${columnWidthClass} p-2`,
+                collapsed.has(column.key) ? 'w-11 p-1.5' : `${oneColumn ? 'w-[85vw]' : columnWidthClass} p-2`,
+                oneColumn ? 'snap-start' : '',
                 !laneField && sectionDrag.active && sectionDrag.axis === 'column' && sectionDrag.key === column.key ? 'opacity-50' : '',
               ]"
             >
@@ -482,6 +536,7 @@ async function addCard(column: Group, lane: Group) {
         </div>
       </template>
       <div v-if="laneField && laneDropAfterLast" class="h-1 rounded-full bg-accent" />
+    </div>
     </div>
   </div>
 </template>

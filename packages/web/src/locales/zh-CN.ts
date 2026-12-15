@@ -825,6 +825,7 @@ export const zhCN: Messages = {
   'views.showColumn': '显示列',
   'views.hideColumn': '隐藏列',
   'views.resetColumns': '重置列设置',
+  'views.showAsTable': '在此手机上显示为表格',
   'views.fieldsAfterTitle': '标题后显示的字段',
   'views.showField': '显示字段',
   'views.hideField': '隐藏字段',

@@ -825,6 +825,7 @@ export const es: Messages = {
   'views.showColumn': 'Mostrar columna',
   'views.hideColumn': 'Ocultar columna',
   'views.resetColumns': 'Restablecer columnas',
+  'views.showAsTable': 'Mostrar como tabla en este teléfono',
   'views.fieldsAfterTitle': 'Campos tras el título',
   'views.showField': 'Mostrar campo',
   'views.hideField': 'Ocultar campo',

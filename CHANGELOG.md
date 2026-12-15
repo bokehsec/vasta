@@ -26,6 +26,16 @@ GitHub release page.
   close it; a submenu slides in with a Back row at its top. On a larger screen nothing changes.
   ([#NNN](https://github.com/ariedotme/vasta/pull/NNN), @bokehsec)
 
+- **Tables and boards fit a phone.** A table (a type's table view, a query, one in a page) is drawn
+  as a list of rows on a phone: the whole title, two lines at most, with the table's other columns
+  under it as small values, in the table's order and without the empty ones; no sideways scrolling.
+  Tap a row to open it, as before; values are edited on the object's page. Hiding a column in the
+  table's settings takes it off the rows. A type's table view can still be drawn as the real table on
+  this phone: Columns › Show as a table on this phone. A board shows one column at a time, nearly the
+  screen wide, and a swipe moves to the next; above it a row of chips with each column's name and
+  card count jumps to a column (a board with swimlanes is as before). On a larger screen nothing
+  changes. ([#NNN](https://github.com/ariedotme/vasta/pull/NNN), @bokehsec)
+
 ## 0.16.0 (2026-12-14)
 
 > **Check your scripts if they call the MCP tools** (directly, or with `vasta tool`). Agents read

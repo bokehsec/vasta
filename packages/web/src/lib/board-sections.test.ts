@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { moveKey, orderGroups, shiftKey, toggleKey } from './board-sections.ts'
+import { moveKey, nearestColumn, orderGroups, shiftKey, toggleKey } from './board-sections.ts'
 
 const groups = (...keys: string[]) => keys.map((key) => ({ key }))
 
@@ -57,5 +57,19 @@ describe('toggleKey', () => {
     expect(toggleKey(['a'], 'b')).toEqual(['a', 'b'])
     expect(toggleKey(['a', 'b'], 'a')).toEqual(['b'])
     expect(toggleKey(['b'], 'b')).toBeUndefined()
+  })
+})
+
+describe('nearestColumn', () => {
+  const lefts: [string, number][] = [['a', -300], ['b', 12], ['c', 330]]
+
+  it('is the column at the board’s left edge', () => {
+    expect(nearestColumn(lefts, 12)).toBe('b')
+    expect(nearestColumn([['a', -150], ['b', 210]], 12)).toBe('a')
+  })
+
+  it('follows a scroll in between and has none without columns', () => {
+    expect(nearestColumn([['a', -200], ['b', 180]], 12)).toBe('b')
+    expect(nearestColumn([], 12)).toBe('')
   })
 })
