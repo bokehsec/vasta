@@ -329,6 +329,7 @@ export const ptBR: Messages = {
   'settings.appearance.phoneBarReset': 'Restaurar padrões',
   'settings.appearance.phoneBarOtherSpace': 'Um tipo de outro espaço',
   'settings.appearance.phoneBarHint': 'Até cinco lugares, nesta ordem. O botão de menu no canto superior esquerdo continua abrindo tudo.',
+  'settings.appearance.phoneBarHomeNote': 'Mostra Hoje até que este espaço tenha uma página inicial.',
   'settings.appearance.shortcutsHint': '{keys} em qualquer lugar do app.',
 
   // Offline / update banner ---------------------------------------------------

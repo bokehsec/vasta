@@ -329,6 +329,7 @@ export const ja: Messages = {
   'settings.appearance.phoneBarReset': '初期設定に戻す',
   'settings.appearance.phoneBarOtherSpace': '別のスペースのタイプ',
   'settings.appearance.phoneBarHint': '最大 5 件、この順に並びます。左上のメニューボタンからは引き続きすべて開けます。',
+  'settings.appearance.phoneBarHomeNote': 'このスペースにホームページが設定されるまでは「今日」を表示します。',
   'settings.appearance.shortcutsHint': 'アプリ内のどこからでも {keys} で開けます。',
 
   // Offline / update banner ---------------------------------------------------

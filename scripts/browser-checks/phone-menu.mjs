@@ -78,7 +78,7 @@ async function tap(page, selector) {
   await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2)
 }
 const barNames = (page) => page.locator(`${bar} [data-place]`).evaluateAll((els) => els.map((e) => e.textContent.trim()))
-const listNames = (page) => page.locator(`${block} li`).evaluateAll((els) => els.map((e) => e.textContent.trim()))
+const listNames = (page) => page.locator(`${block} li [data-name]`).evaluateAll((els) => els.map((e) => e.textContent.trim()))
 const listIds = (page) => page.locator(`${block} li`).evaluateAll((els) => els.map((e) => e.dataset.phoneBarItem))
 async function barIs(page, expected, what) {
   await until(async () => (await barNames(page)).join() === expected, `${what}: the bar is ${expected} (now ${await barNames(page)})`)
@@ -131,8 +131,11 @@ try {
     if ((await enabled('home', '[data-move=up]')) || !(await enabled('home', '[data-move=down]'))) throw new Error('Home: move up should be disabled, move down enabled')
     if ((await enabled('search', '[data-move=down]')) || !(await enabled('search', '[data-move=up]'))) throw new Error('Search: move down should be disabled, move up enabled')
     if (!(await enabled('inbox', '[data-remove]'))) throw new Error('Remove is disabled with five places')
-    // The test space has no Home page: Today stands in Home's place in the bar.
+    // The test space has no Home page: Today stands in Home's place in the bar, and the Home row says so.
     await barIs(page, 'Today,Tasks,Inbox,Calendar,Search', 'the defaults')
+    const note = await page.locator(`${block} li[data-phone-bar-item=home] [data-note]`).innerText()
+    if (!note.includes('Today')) throw new Error(`the Home row does not say the bar shows Today: ${note}`)
+    if ((await page.locator(`${block} li [data-note]`).count()) !== 1) throw new Error('another row has a note')
     await shot(page, 'menu-settings.png')
   }, true)
 

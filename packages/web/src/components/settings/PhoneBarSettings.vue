@@ -4,6 +4,7 @@
 import { computed } from 'vue'
 import type { Icon } from '@vasta/core'
 import { t, typePluralName } from '../../lib/i18n.ts'
+import { homeId } from '../../lib/home.ts'
 import { phoneBarIds, PHONE_BAR_MAX, setPhoneBarChoice } from '../../lib/phone-bar-choice.ts'
 import { placeIcons, type PhonePlaceId } from '../../lib/phone-places.ts'
 import { systemType, typesById, workspace } from '../../lib/state.ts'
@@ -15,6 +16,8 @@ interface Row {
   name: string
   icon?: Icon | undefined
   fallback: string
+  /** Said under the name when the bar shows something else in this place. */
+  note?: string | undefined
 }
 
 const BUILT_IN = ['home', 'today', 'tasks', 'inbox', 'calendar', 'search'] as const
@@ -27,7 +30,9 @@ function row(id: PhonePlaceId): Row {
     return { id, name: type ? typePluralName(type) : t('settings.appearance.phoneBarOtherSpace'), icon: type?.icon, fallback: placeIcons.type }
   }
   const place = id as (typeof BUILT_IN)[number]
-  return { id, name: place === 'tasks' ? typePluralName(systemType('task')) || t('common.tasks') : t(BUILT_IN_NAMES[place]), fallback: placeIcons[place] }
+  // Home without a Home page: the bar has Today there (lib/phone-places.ts), unless Today is chosen too.
+  const note = place === 'home' && !homeId.value && !phoneBarIds().includes('today') ? t('settings.appearance.phoneBarHomeNote') : undefined
+  return { id, name: place === 'tasks' ? typePluralName(systemType('task')) || t('common.tasks') : t(BUILT_IN_NAMES[place]), fallback: placeIcons[place], note }
 }
 
 const chosen = computed(() => phoneBarIds().map(row))
@@ -64,7 +69,7 @@ const button = 'grid h-11 w-11 shrink-0 place-items-center rounded-md hover:bg-h
     <ol class="mt-1.5 divide-y divide-line rounded-lg border border-line">
       <li v-for="(place, index) in chosen" :key="place.id" class="flex min-h-12 items-center gap-2 pl-3 pr-1" :data-phone-bar-item="place.id">
         <AppIcon :icon="place.icon" :fallback="place.fallback" :size="20" />
-        <span class="min-w-0 flex-1 break-words text-sm">{{ place.name }}</span>
+        <span class="min-w-0 flex-1 break-words py-1.5 text-sm"><span data-name>{{ place.name }}</span><span v-if="place.note" class="block text-xs text-ink-faint" data-note>{{ place.note }}</span></span>
         <button :class="button" :aria-label="`${t('nav.moveUp')}: ${place.name}`" :disabled="index === 0" data-move="up" @click="move(index, -1)"><AppIcon fallback="ph:arrow-up" :size="18" /></button>
         <button :class="button" :aria-label="`${t('nav.moveDown')}: ${place.name}`" :disabled="index === chosen.length - 1" data-move="down" @click="move(index, 1)"><AppIcon fallback="ph:arrow-down" :size="18" /></button>
         <button :class="button" :aria-label="`${t('common.remove')}: ${place.name}`" :disabled="chosen.length === 1" data-remove @click="remove(place.id)"><AppIcon fallback="ph:x" :size="18" /></button>
