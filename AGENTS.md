@@ -20,6 +20,11 @@ first** — no issue, PR, comment, reaction or roadmap item on `ariedotme/vasta`
   `upstream/main`, pushed to `origin`, PR opened from there; one commit authored as `bokehsec`, no
   agent trailer; no changes to this file. Meet `CONTRIBUTING.md`'s checks (changelog entry,
   browser check for UI changes, docs) unless Rob says otherwise — he often skips "issue first".
+- **Propose, don't ask (Rob, 2026-12-15).** In an issue or PR, state each design choice as one we
+  made, with its reason ("Choices we made"), and close with the plan ("We'll open these as PRs in
+  this order. Tell us if you'd like anything changed first."). No "Your call" list of open
+  questions and no "Would you take PRs?": the maintainer can push back. Leave out a piece whose
+  design isn't settled instead of asking him to design it.
 - **Handoffs** live in `handoffs/` (gitignored, local to each checkout). Write a handoff there when
   work stops mid-way or a plan spans sessions (`handoffs/handoff-<topic>.md`), and read the
   relevant ones before picking a topic back up.
