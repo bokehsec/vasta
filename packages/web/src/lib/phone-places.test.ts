@@ -2,14 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { activePlace, defaultPhonePlaces, phoneBarShown, phoneBarSpace, phoneFloatSpace, phonePlaces } from './phone-places.ts'
 
 describe('phonePlaces', () => {
-  it('is Home, Tasks, Inbox, Calendar, Search by default', () => {
-    expect(defaultPhonePlaces).toEqual(['home', 'tasks', 'inbox', 'calendar', 'search'])
-    expect(phonePlaces({ homeId: 'h1', taskTypeId: 'tt' }).map((place) => place.id)).toEqual(['home', 'tasks', 'inbox', 'calendar', 'search'])
-  })
-
-  it('sends Home to the Home page; a space without one has Today there', () => {
-    expect(phonePlaces({ homeId: 'h1' })[0]).toMatchObject({ id: 'home', to: '/o/h1' })
-    expect(phonePlaces({})[0]).toMatchObject({ id: 'today', to: '/day/today' })
+  it('is Today, Tasks, Inbox, Calendar, Search by default', () => {
+    expect(defaultPhonePlaces).toEqual(['today', 'tasks', 'inbox', 'calendar', 'search'])
+    expect(phonePlaces({ taskTypeId: 'tt' }).map((place) => place.id)).toEqual(['today', 'tasks', 'inbox', 'calendar', 'search'])
   })
 
   it('leaves out Tasks in a space without a Task type', () => {
@@ -22,9 +17,8 @@ describe('phonePlaces', () => {
 })
 
 describe('activePlace', () => {
-  const places = phonePlaces({ homeId: 'h1', taskTypeId: 'tt' })
+  const places = phonePlaces({ taskTypeId: 'tt' })
   it('is the place whose page is open', () => {
-    expect(activePlace(places, '/o/h1')).toBe('home')
     expect(activePlace(places, '/t/tt')).toBe('tasks')
     expect(activePlace(places, '/inbox')).toBe('inbox')
     expect(activePlace(places, '/calendar')).toBe('calendar')
@@ -33,15 +27,14 @@ describe('activePlace', () => {
   it('is none elsewhere', () => {
     expect(activePlace(places, '/o/other')).toBeUndefined()
     expect(activePlace(places, '/settings')).toBeUndefined()
+    expect(activePlace(places, '/')).toBeUndefined()
   })
   it('marks Today on today, and the calendar on its other views', () => {
-    const withToday = phonePlaces({ taskTypeId: 'tt' })
-    expect(activePlace(withToday, '/calendar', true)).toBe('today')
-    expect(activePlace(withToday, '/calendar', false)).toBe('calendar')
-    expect(activePlace(withToday, '/', false)).toBeUndefined()
+    expect(activePlace(places, '/calendar', true)).toBe('today')
+    expect(activePlace(places, '/calendar', false)).toBe('calendar')
   })
-  it('leaves today to the calendar when Home is in the bar', () => {
-    expect(activePlace(places, '/calendar', true)).toBe('calendar')
+  it('leaves today to the calendar when Today is not in the bar', () => {
+    expect(activePlace(phonePlaces({}, ['calendar', 'search']), '/calendar', true)).toBe('calendar')
   })
 })
 

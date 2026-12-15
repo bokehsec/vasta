@@ -2,9 +2,9 @@
 // later change can let people choose and order them without touching the bar.
 import type { Id } from '@vasta/core'
 
-export type PhonePlaceId = 'home' | 'today' | 'tasks' | 'inbox' | 'calendar' | 'search'
+export type PhonePlaceId = 'today' | 'tasks' | 'inbox' | 'calendar' | 'search'
 
-export const defaultPhonePlaces: readonly PhonePlaceId[] = ['home', 'tasks', 'inbox', 'calendar', 'search']
+export const defaultPhonePlaces: readonly PhonePlaceId[] = ['today', 'tasks', 'inbox', 'calendar', 'search']
 
 export interface PhonePlace {
   id: PhonePlaceId
@@ -13,21 +13,15 @@ export interface PhonePlace {
   to?: string
 }
 
-/** What a place's address depends on: the space's Home page and its Task type, when it has them. */
+/** What a place's address depends on: the space's Task type, when it has one. */
 export interface PhonePlaceContext {
-  homeId?: Id | undefined
   taskTypeId?: Id | undefined
 }
 
-/**
- * The bar's places in order. Home is the space's Home page (Settings › Home); a space without one
- * has Today in its place, since the start page would only open the first pinned item, which may be
- * another place of the bar. A place the space does not have (Tasks without a Task type) is left out.
- */
+/** The bar's places in order. A place the space does not have (Tasks without a Task type) is left out. */
 export function phonePlaces(context: PhonePlaceContext, ids: readonly PhonePlaceId[] = defaultPhonePlaces): PhonePlace[] {
   const all: Record<PhonePlaceId, PhonePlace | undefined> = {
-    home: context.homeId ? { id: 'home', fallback: 'ph:house', to: `/o/${context.homeId}` } : { id: 'today', fallback: 'ph:calendar-check', to: '/day/today' },
-    today: undefined,
+    today: { id: 'today', fallback: 'ph:calendar-check', to: '/day/today' },
     tasks: context.taskTypeId ? { id: 'tasks', fallback: 'ph:check-circle', to: `/t/${context.taskTypeId}` } : undefined,
     inbox: { id: 'inbox', fallback: 'ph:tray', to: '/inbox' },
     calendar: { id: 'calendar', fallback: 'ph:calendar-dots', to: '/calendar' },
