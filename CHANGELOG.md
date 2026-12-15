@@ -6,6 +6,17 @@ GitHub release page.
 
 ## Unreleased
 
+### Added
+
+- **A bar along the bottom of a phone.** Home, Tasks, Inbox, Calendar and Search are one tap away
+  at the bottom of the screen, the place you are on marked (a space without a Home page has Today
+  in Home's place); a tap on the one you are on takes you
+  back to the top of its page (the calendar to today). A round New button above it on the right
+  makes a new object of the type whose page is open, or asks which type, as New in the sidebar
+  does. The bar goes while the keyboard is up, and the menu at the top left still opens the
+  sidebar. Search moved from the top bar into it. On a larger screen nothing changes.
+  ([#NNN](https://github.com/ariedotme/vasta/pull/NNN), @bokehsec)
+
 ### Changed
 
 - **Menus on a phone come up from the bottom.** The small pop-up menus and pickers (a page's More

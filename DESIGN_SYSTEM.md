@@ -35,6 +35,17 @@ area, a pull on the handle, Escape or Back. `PopoverMenu` and the context menu (
 are the two places that decide it, so a new menu built on them gets it for free; a context menu's
 submenu takes the sheet's list place, headed by a Back row. Desktop keeps the anchored pop-up.
 
+**Phone bar**: on a phone `PhoneBar` is fixed along the bottom (`z-20`, under the drawer's `z-30`,
+dialogs' `z-40` and sheets' `z-50`) with Home (Today in a space without a Home page), Tasks, Inbox, Calendar and Search as icon and label,
+the open place in `text-accent` and `aria-current="page"` (the list is `lib/phone-places.ts`), and a
+52px round New button above it on the right. The room they take is set on the root in `App.vue`: `--phone-bar-space`
+(the safe area plus the bar) pads `<main>`, so a page that fills the screen (the calendar) ends at the
+bar and no page pads for it; `--phone-float-space` adds the button, for what floats above both (the
+toasts). A page that scrolls keeps its usual room at its end (`pb-24`), which clears the button. Both
+are only the safe area while the bar is hidden: with the on-screen keyboard
+up (`keyboardInset` over 80px, then `lib/keyboard.ts` makes its own room). Whiteboards and dashboards
+fill `<main>` above the bar, and a board in full screen (`z-40`) covers it.
+
 **Sidebar top**: Calendar, Inbox and Tasks (⌘1, ⌘2, ⌘3, in that order), the places visited every
 day, above the user's sections; Tasks is never listed again among the types. Today is not a row:
 ⌘D ("day"), G then T.
