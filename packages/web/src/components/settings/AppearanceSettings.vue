@@ -21,7 +21,7 @@ import {
 import { pageWidth, PAGE_WIDTH_OPTIONS, type PageWidth } from '../../lib/page-width.ts'
 import { keysOf } from '../../lib/shortcuts.ts'
 import { ui } from '../../lib/state.ts'
-import { isPhone } from '../../lib/viewport.ts'
+import { isTouchPhone } from '../../lib/viewport.ts'
 import { blockSpacing, iconStyle, theme, THEME_ICONS, type IconStyle, type Theme } from '../../lib/theme.ts'
 import TypeIcon from '../TypeIcon.vue'
 import { iconBoxClasses, iconTextClasses } from '../../lib/colors.ts'
@@ -147,7 +147,7 @@ const WIDTH_KEYS: Record<PageWidth, MessageKey> = {
           </button>
         </div>
       </div>
-      <PhoneBarSettings v-if="isPhone" />
+      <PhoneBarSettings v-if="isTouchPhone" />
       <div>
         <span :class="label">{{ t('settings.appearance.typeIcons') }}</span>
         <div class="mt-1.5 grid gap-2 sm:grid-cols-2" role="radiogroup" :aria-label="t('settings.appearance.typeIcons')">
