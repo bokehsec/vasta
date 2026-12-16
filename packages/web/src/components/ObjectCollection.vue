@@ -139,7 +139,7 @@ function startEdit(object: ObjectSummary, column: Column) {
   } else editing.value = cellKey(object, column)
 }
 
-/** A phone's rows: a checkbox is ticked on the row, saved as the table's cell saves it. */
+/** A phone's rows: a ticked checkbox is unticked on the row, saved as the table's cell saves it. */
 const columnOf = (field: ListField) => columns.value.find((c) => c.field === field.field)
 function rowChecked(object: ObjectSummary, field: ListField) {
   const column = columnOf(field)

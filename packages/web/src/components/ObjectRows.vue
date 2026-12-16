@@ -3,8 +3,9 @@
 // lines at most), and under it the table's fields that have a value, as small values on a wrapping line.
 // A tap anywhere on the row opens the object (like a click on a title in the table), except on a link
 // inside a value, which goes where it says; a long press is the row's menu. Values do not edit here,
-// except a checkbox, which a tap ticks (`checked` and `toggle`: ObjectCollection saves it as the
-// table's cell does); it then shows when off too, with its name, since a row has no column header.
+// except a ticked checkbox, which a tap unticks (`checked` and `toggle`: ObjectCollection saves it as
+// the table's cell does); it shows with its name, since a row has no column header. One that is off
+// is skipped like any empty value, so it is ticked on the object's page.
 import type { ObjectSummary } from '@vasta/core'
 import AppIcon from './AppIcon.vue'
 import { rowFields, type ListField } from '../lib/columns.ts'
@@ -18,11 +19,11 @@ import TypeIcon from './TypeIcon.vue'
 const props = defineProps<{
   objects: ObjectSummary[]
   fields: ListField[]
-  /** A checkbox's value on a row, where rows can tick it (left out: values only show). */
+  /** A checkbox's value on a row, where rows can untick it (left out: values only show). */
   checked?: (object: ObjectSummary, field: ListField) => boolean
 }>()
 const emit = defineEmits<{ menu: [event: MouseEvent, object: ObjectSummary]; toggle: [object: ObjectSummary, field: ListField] }>()
-const fieldsOf = (object: ObjectSummary) => rowFields(object, typeOf(object), props.fields, !!props.checked)
+const fieldsOf = (object: ObjectSummary) => rowFields(object, typeOf(object), props.fields)
 const typeOf = (object: ObjectSummary) => typesById.value.get(object.typeId)
 /** A link inside a value (a related object, an address) handles its own tap; the row's link would cancel it. */
 function ownLink(event: MouseEvent) {

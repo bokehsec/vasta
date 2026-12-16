@@ -1,8 +1,8 @@
 // A table and a board on a phone (390×844, touch). A table view, a query shown as a table and one
 // embedded in a page are drawn as rows: the icon and the whole title (two lines), the table's other
 // columns under it in the table's order, empty values skipped, no sideways scrolling and no <table>;
-// a tap opens the task; a checkbox column is a box with its name on every row, ticked by a tap
-// without opening the task, and kept after a reload; hiding a column in the table's settings takes it off the rows; a grouped table
+// a tap opens the task; a ticked checkbox is a box with its name on the row, unticked by a tap
+// without opening the task (one that is off is not shown); hiding a column in the table's settings takes it off the rows; a grouped table
 // keeps its group headers with rows under each; "Show as a table on this phone" brings the real table
 // back for that view, and a reload keeps it. A board shows one column at a time (scroll snapping, a
 // row of chips with the columns' names and counts, the chip of the column in view marked, a tap on a
@@ -61,8 +61,7 @@ async function session(options, data) {
     const tableId = `${task.id}:rows`
     const groupedId = `${task.id}:grouped`
     const boardId = `${task.id}:board`
-    // Blocked, a checkbox, would be a box on every row: hidden here, shown in the Ticks view.
-    const table = { columns: [{ field: 'title' }, { field: 'status' }, { field: 'due' }, { field: 'priority' }, { field: 'updatedAt' }, { field: 'blocked', hidden: true }] }
+    const table = { columns: [{ field: 'title' }, { field: 'status' }, { field: 'due' }, { field: 'priority' }, { field: 'updatedAt' }] }
     const views = [
       { id: tableId, name: 'Rows', layout: 'table', filter, table },
       { id: groupedId, name: 'Grouped', layout: 'table', groupBy: [{ field: 'status' }], table },
@@ -179,27 +178,25 @@ try {
     await page.locator('[data-phone-rows]').waitFor()
   })
 
-  await scenario('a checkbox column is a box with its name on each row; a tap ticks it without opening the task, and it is kept', async () => {
+  await scenario('a ticked checkbox is a box with its name on the row; a tap unticks it without opening the task; one that is off is not shown', async () => {
+    const plumber = await (await page.request.get(`${base}/api/objects/${tasks.plumber.id}`)).json()
+    await page.request.put(`${base}/api/objects/${plumber.id}`, { headers, data: { ...plumber, props: { ...plumber.props, blocked: { kind: 'checkbox', value: true } } } })
     await openView(page, data, 'Ticks')
     await page.locator('[data-phone-rows]').waitFor({ timeout: 5000 })
     const tick = () => rowOf(page, tasks.plumber).locator('[role=checkbox][data-row-field=blocked]')
     await tick().waitFor()
     if ((await tick().innerText()).trim() !== 'Blocked') throw new Error(`the box is named: ${await tick().innerText()}`)
-    if ((await tick().getAttribute('aria-checked')) !== 'false') throw new Error('the box starts ticked')
+    if ((await tick().getAttribute('aria-checked')) !== 'true') throw new Error('the box is not ticked')
+    if (await rowOf(page, tasks.bare).locator('[data-row-field=blocked]').count()) throw new Error('a box on a row whose checkbox is off')
     const size = await tick().boundingBox()
     if (size.height < 43.5) throw new Error(`the box is ${size.height}px high to tap`)
+    await shot(page, 'rows-checkbox.png')
     const here = await where(page)
     await tap(page, tick())
-    await until(async () => (await tick().getAttribute('aria-checked')) === 'true', 'the tap ticks the box')
+    await until(async () => (await (await page.request.get(`${base}/api/objects/${tasks.plumber.id}`)).json()).props.blocked?.value !== true, 'the untick is saved')
+    await until(async () => (await tick().count()) === 0, 'the box leaves the row')
     await sleep(600)
     if ((await where(page)) !== here) throw new Error(`the tap opened the task: ${await where(page)}`)
-    await until(async () => (await (await page.request.get(`${base}/api/objects/${tasks.plumber.id}`)).json()).props.blocked?.value === true, 'the tick is saved')
-    if ((await rowOf(page, tasks.bare).locator('[role=checkbox]').getAttribute('aria-checked')) !== 'false') throw new Error('another row was ticked')
-    await shot(page, 'rows-checkbox.png')
-    await page.reload()
-    await until(async () => (await tick().getAttribute('aria-checked')) === 'true', 'the tick is there after a reload', 30000)
-    await tap(page, tick())
-    await until(async () => (await tick().getAttribute('aria-checked')) === 'false', 'a second tap unticks it')
   })
 
   await scenario('a grouped table keeps its group headers, with rows under each', async () => {
