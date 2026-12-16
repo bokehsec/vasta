@@ -56,7 +56,8 @@ have that corner.
 `phoneRows` is the one place that decides it, so a type's view, a query and an embedded query all follow):
 line 1 the type icon and the whole title (`font-medium`, `line-clamp-2`), line 2 the table's visible
 columns in its order as `text-xs` values (`RowField`, the renderer list rows use; empty values skipped, no
-headers). A tap anywhere on the row opens the object; values do not edit in place. A view can choose the
+headers). A tap anywhere on the row opens the object; values do not edit in place, except a checkbox: where the
+table can be edited it is a box with the field's name on every row (ticked or not, 44px to tap), and a tap ticks it, saved as the table's cell saves it. A view can choose the
 real table instead on this device (`lib/phone-table.ts`, the Columns menu's "Show as a table on this phone").
 
 **Phone board**: without swimlanes a board's columns are `w-[85vw]` with CSS scroll snap (`snap-x

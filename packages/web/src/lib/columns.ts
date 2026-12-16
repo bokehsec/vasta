@@ -78,8 +78,11 @@ export function rowFieldsFromTable(columns: Column[]): ListField[] {
   return columns.filter((c) => !c.hidden && !NOT_IN_ROWS.has(c.field)).map(({ width: _width, hidden: _hidden, wrap: _wrap, ...field }) => ({ ...field, on: true }))
 }
 
-/** The fields a row shows for this object, in order: those its type has (properties) and that have a value. */
-export function rowFields(object: ObjectSummary, type: ObjectType | undefined, fields: ListField[]): ListField[] {
+/**
+ * The fields a row shows for this object, in order: those its type has (properties) and that have a
+ * value. With `unchecked`, a checkbox that is off is kept too: a row where it can be ticked shows the box.
+ */
+export function rowFields(object: ObjectSummary, type: ObjectType | undefined, fields: ListField[], unchecked = false): ListField[] {
   return fields.flatMap((field) => {
     if (!field.on) return []
     if (!field.def) return hasBuiltin(object, field.field) ? [field] : []
@@ -88,6 +91,7 @@ export function rowFields(object: ObjectSummary, type: ObjectType | undefined, f
     const value = object.props[def.id]
     const filled =
       def.kind === 'formula' ? formulaValue(object, def).kind !== 'empty'
+      : def.kind === 'checkbox' && unchecked ? true
       : !value ? false
       : value.kind === 'checkbox' ? value.value
       : Array.isArray(value.value) || typeof value.value === 'string' ? value.value.length > 0

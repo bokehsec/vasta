@@ -6,7 +6,7 @@ import type { BoardSettings, CardLayout, CardSettings, Id, ListSettings, ObjectR
 import { addSelectOption, setProperty } from '../lib/actions.ts'
 import { resolveCard } from '../lib/cards.ts'
 import { chip } from '../lib/colors.ts'
-import { columnWidth, listFields, MIN_COLUMN_WIDTH, rowFields, rowFieldsFromTable, tableColumns, tableSettings, type Column } from '../lib/columns.ts'
+import { columnWidth, listFields, MIN_COLUMN_WIDTH, rowFields, rowFieldsFromTable, tableColumns, tableSettings, type Column, type ListField } from '../lib/columns.ts'
 import { displayTitle, formatDate, formatRelative } from '../lib/format.ts'
 import { formatLocale, t, typeName } from '../lib/i18n.ts'
 import { groupObjects, NO_VALUE, typesOf, type Group } from '../lib/query.ts'
@@ -139,6 +139,18 @@ function startEdit(object: ObjectSummary, column: Column) {
   } else editing.value = cellKey(object, column)
 }
 
+/** A phone's rows: a checkbox is ticked on the row, saved as the table's cell saves it. */
+const columnOf = (field: ListField) => columns.value.find((c) => c.field === field.field)
+function rowChecked(object: ObjectSummary, field: ListField) {
+  const column = columnOf(field)
+  const value = column ? valueOf(object, column) : object.props[field.field]
+  return value?.kind === 'checkbox' && value.value
+}
+function rowToggle(object: ObjectSummary, field: ListField) {
+  const column = columnOf(field)
+  if (column) startEdit(object, column)
+}
+
 /** A click in a cell edits it, except on a link out (a URL's address), which opens as before. */
 function cellClick(event: MouseEvent, object: ObjectSummary, column: Column) {
   if ((event.target as Element).closest('a[target="_blank"]')) return
@@ -257,7 +269,7 @@ const cardGridClass = computed(() => {
       </div>
 
       <!-- A phone's table: rows with the whole title and the table's fields under it. -->
-      <ObjectRows v-else-if="phoneRows" :objects="shown(group)" :fields="tableRowFields" @menu="(event, object) => emit('menu', event, object)" />
+      <ObjectRows v-else-if="phoneRows" :objects="shown(group)" :fields="tableRowFields" :checked="readonly ? undefined : rowChecked" @toggle="rowToggle" @menu="(event, object) => emit('menu', event, object)" />
 
       <!-- Table: fixed column widths; the last, empty column takes the space left. -->
       <div v-else-if="layout === 'table'" class="overflow-x-auto rounded-xl border border-line">

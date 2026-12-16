@@ -75,6 +75,14 @@ describe('fields on list rows', () => {
     expect(names(summary({ props: { read: { kind: 'checkbox', value: false } }, date: { start: at, resolution: 'day' } }))).toEqual(['date'])
   })
 
+  it('keeps a checkbox that is off where a row can tick it', () => {
+    const fields = listFields({ fields: ['pages', 'read'] }, ['book'])
+    const names = (o: ObjectSummary) => rowFields(o, book, fields, true).map((f) => f.field)
+    expect(names(summary({}))).toEqual(['read'])
+    expect(names(summary({ props: { read: { kind: 'checkbox', value: false } } }))).toEqual(['read'])
+    expect(names(summary({ props: { pages: { kind: 'number', value: 2 }, read: { kind: 'checkbox', value: true } } }))).toEqual(['pages', 'read'])
+  })
+
   it('skips properties the object’s own type does not have', () => {
     const fields = listFields({ fields: ['pages'] }, ['book', task.id])
     expect(rowFields(summary({ typeId: task.id, props: { pages: { kind: 'number', value: 3 } } }), task, fields)).toEqual([])
