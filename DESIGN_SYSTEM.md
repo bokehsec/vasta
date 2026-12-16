@@ -28,14 +28,16 @@ everywhere: the page). Links elsewhere (mentions, the sidebar, ⌘K, the calenda
 (`openObject`, and `ObjectLink` in templates), which decides page or pane; the pane is `?pane=<id>`
 on the page's address. The link of the object the pane shows is tinted (`bg-hover`). Phones: no pane.
 
-**Phone sheets**: on a phone (below 768px) a menu or picker is a bottom sheet, not a pop-up: a dimmed
+**Phone sheets**: on a phone (below 768px and touch: `isTouchPhone` in `lib/viewport.ts`; a narrow
+window with a mouse is not one) a menu or picker is a bottom sheet, not a pop-up: a dimmed
 page, a rounded panel with a grab handle (`BottomSheet`), rows at least 44px high and text boxes at
 16px (`.vasta-sheet` in `style.css`, so no menu sizes its own rows). It closes on a tap on the dimmed
 area, a pull on the handle, Escape or Back. `PopoverMenu` and the context menu (`ContextMenuHost`)
 are the two places that decide it, so a new menu built on them gets it for free; a context menu's
 submenu takes the sheet's list place, headed by a Back row. Desktop keeps the anchored pop-up.
 
-**Phone bar**: on a phone `PhoneBar` is fixed along the bottom (`z-20`, under the drawer's `z-30`,
+**Phone bar**: on a touch phone (`isTouchPhone`; a narrow window with a mouse keeps the top bar's
+Search and has no bar) `PhoneBar` is fixed along the bottom (`z-20`, under the drawer's `z-30`,
 dialogs' `z-40` and sheets' `z-50`) with Today, Tasks, Inbox, Calendar and Search as icon and label,
 the open place in `text-accent` and `aria-current="page"` (the list is `lib/phone-places.ts`), and a
 52px round New button above it on the right. The room they take is set on the root in `App.vue`: `--phone-bar-space`
@@ -44,7 +46,9 @@ bar and no page pads for it; `--phone-float-space` adds the button, for what flo
 toasts). A page that scrolls keeps its usual room at its end (`pb-24`), which clears the button. Both
 are only the safe area while the bar is hidden: with the on-screen keyboard
 up (`keyboardInset` over 80px, then `lib/keyboard.ts` makes its own room). Whiteboards and dashboards
-fill `<main>` above the bar, and a board in full screen (`z-40`) covers it.
+fill `<main>` above the bar, and a board in full screen (`z-40`) covers it. On a whiteboard's page
+the New button is away (`ui.whiteboardPage`, set by `ObjectPage`): the board's zoom and undo buttons
+have that corner.
 
 **Phone rows**: on a phone a `table` layout is drawn as rows (`ObjectRows`; `ObjectCollection`'s
 `phoneRows` is the one place that decides it, so a type's view, a query and an embedded query all follow):

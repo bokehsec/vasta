@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Renders the context menu from lib/overlays.ts at the pointer, with keyboard navigation. A
-// submenu row opens a second panel beside its row (one level deep). On a phone it is a sheet from
+// submenu row opens a second panel beside its row (one level deep). On a phone (`isTouchPhone`) it is a sheet from
 // the bottom (BottomSheet) instead, and a submenu takes the place of the list in it, with a Back row.
 import { computePosition, flip, offset, shift, size } from '@floating-ui/dom'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
@@ -9,7 +9,7 @@ import { closesOnBack } from '../lib/back.ts'
 import { blockBackgroundClasses, blockTextClasses, colorNames } from '../lib/colors.ts'
 import { t } from '../lib/i18n.ts'
 import { closeContextMenu, contextMenu, type MenuItem } from '../lib/overlays.ts'
-import { isPhone } from '../lib/viewport.ts'
+import { isTouchPhone } from '../lib/viewport.ts'
 import AppIcon from './AppIcon.vue'
 import BottomSheet from './BottomSheet.vue'
 
@@ -31,7 +31,7 @@ const subItems = computed(() => {
   return isSubmenu(item) ? item.items : []
 })
 /** A phone shows one list at a time, the submenu's once one is open. */
-const sheet = computed(() => isPhone.value)
+const sheet = computed(() => isTouchPhone.value)
 const levels = computed(() => (sheet.value ? [sub.value === null ? 0 : 1] : sub.value === null ? [0] : [0, 1]))
 const itemsOf = (at: number) => (at ? subItems.value : contextMenu.items)
 const reachable = (at: number) => itemsOf(at).flatMap((item, i) => ((isAction(item) && !item.disabled) || isSubmenu(item) ? [i] : []))

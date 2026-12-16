@@ -1,17 +1,17 @@
 <script setup lang="ts">
-// Floating panel anchored to an element. Closes on outside click or Escape. On a phone it is a
-// sheet from the bottom instead (BottomSheet), so every menu and picker built on this is in reach
-// of the thumb: the one place that decides it.
+// Floating panel anchored to an element. Closes on outside click or Escape. On a phone (narrow
+// and touch: `isTouchPhone`) it is a sheet from the bottom instead (BottomSheet), so every menu and
+// picker built on this is in reach of the thumb: the one place that decides it.
 import { autoUpdate, computePosition, flip, offset, shift, type Placement } from '@floating-ui/dom'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { closesOnBack } from '../lib/back.ts'
 import { t } from '../lib/i18n.ts'
-import { isPhone } from '../lib/viewport.ts'
+import { isTouchPhone } from '../lib/viewport.ts'
 import BottomSheet from './BottomSheet.vue'
 
 const props = defineProps<{ anchor: HTMLElement | null | undefined; placement?: Placement; width?: string }>()
 const open = defineModel<boolean>('open', { required: true })
-const sheet = computed(() => isPhone.value)
+const sheet = computed(() => isTouchPhone.value)
 // A sheet registers for Back itself.
 closesOnBack(() => open.value && !sheet.value, () => (open.value = false))
 const panel = ref<HTMLElement | null>(null)

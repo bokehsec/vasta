@@ -4,8 +4,10 @@
 // elsewhere asks for a type, as the sidebar's New does; the last row of a long list scrolls clear of
 // the bar; the drawer and a bottom sheet cover it; it is gone while the on-screen keyboard is up
 // (faked by shrinking visualViewport, as phone-keyboard.mjs does); tapping the place you are on
-// scrolls to the top (the calendar back to today) without a new history entry; at desktop width
-// there is no bar and the top bar keeps Search. SHOTS=<dir> also saves screenshots.
+// scrolls to the top (the calendar back to today) without a new history entry; on a whiteboard's
+// page the New button is away (the board's zoom buttons have that corner) and the bar stays; at
+// desktop width, and in a narrow window with a mouse (420×800), there is no bar and the top bar
+// keeps Search. SHOTS=<dir> also saves screenshots.
 //   node phone-bar.mjs [chromium|webkit] [base]      ALL=1: go on after a failing step
 import { mkdirSync, mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -20,6 +22,8 @@ if (shots) mkdirSync(shots, { recursive: true })
 
 const phone = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, ...(engine === 'webkit' ? {} : { isMobile: true }), locale: 'en-US', timezoneId: 'America/Toronto' }
 const desktop = { viewport: { width: 1280, height: 800 }, locale: 'en-US', timezoneId: 'America/Toronto' }
+// A narrow window on a desktop (the app's can be 420px wide): a mouse, so no bar.
+const narrowWindow = { viewport: { width: 420, height: 800 }, locale: 'en-US', timezoneId: 'America/Toronto' }
 const launched = engine === 'webkit' ? undefined : await chromium.launch()
 const open = (options) => (launched ? launched.newContext(options) : webkit.launchPersistentContext(mkdtempSync(path.join(tmpdir(), 'vasta-phone-bar-')), options))
 const problems = []
@@ -49,12 +53,14 @@ async function session(options) {
   await page.waitForSelector('main', { timeout: 30000 })
   const post = async (url, data) => (await page.request.post(`${base}${url}`, { headers, data })).json()
   const space = await post('/api/spaces', { name: `Bar ${engine} ${Date.now() % 100000}` })
-  const task = (await (await page.request.get(`${base}/api/spaces/${space.id}`)).json()).types.find((t) => t.system === 'task')
+  const types = (await (await page.request.get(`${base}/api/spaces/${space.id}`)).json()).types
+  const task = types.find((t) => t.system === 'task')
+  const whiteboard = await post('/api/objects', { typeId: types.find((t) => t.system === 'whiteboard').id, title: 'Bar board' })
   for (let i = 1; i <= 30; i++) await post('/api/objects', { typeId: task.id, title: `Bar task ${String(i).padStart(2, '0')}` })
   await page.evaluate((id) => localStorage.setItem('vasta.space', id), space.id)
   await page.goto(`${base}/t/${task.id}`)
   await page.locator('main a[href^="/o/"]').first().waitFor({ timeout: 30000 })
-  return { context, page, listPath: `/t/${task.id}`, taskTypeId: task.id }
+  return { context, page, listPath: `/t/${task.id}`, taskTypeId: task.id, boardPath: `/o/${whiteboard.id}` }
 }
 
 const bar = '[data-phone-bar]'
@@ -88,7 +94,7 @@ async function scenario(name, run) {
 
 let current
 try {
-  const { context, page, listPath, taskTypeId } = await session(phone)
+  const { context, page, listPath, taskTypeId, boardPath } = await session(phone)
   current = page
   const mark = () => page.evaluate(() => [...document.querySelectorAll('[data-phone-bar] [aria-current=page]')].map((a) => a.dataset.place))
 
@@ -248,7 +254,30 @@ try {
     await until(async () => (await where(page)) === '/calendar', 'the calendar goes back to today')
     if ((await page.evaluate(() => history.length)) !== calendarLength) throw new Error('going back to today added a history step')
   })
+  await scenario("on a whiteboard's page the New button is away and the board's zoom buttons are clear above the bar", async () => {
+    await page.goto(`${base}${boardPath}`)
+    const zoom = page.locator('main .whiteboard button[aria-label="Fit everything"]').first()
+    await zoom.waitFor({ timeout: 30000 })
+    await until(async () => (await page.locator(plus).count()) === 0, 'the New button leaves on a whiteboard')
+    await page.locator(bar).waitFor()
+    const [button, top] = [await zoom.boundingBox(), (await box(page, bar)).y]
+    if (button.y + button.height > top) throw new Error(`the zoom buttons are under the bar: ${button.y + button.height} > ${top}`)
+    if (shots) await page.screenshot({ path: path.join(shots, 'bar-whiteboard.png') })
+    await page.goto(`${base}${listPath}`)
+    await page.locator(plus).waitFor({ timeout: 30000 })
+  })
   await context.close()
+
+  const narrow = await session(narrowWindow)
+  current = narrow.page
+  await scenario('in a narrow window with a mouse there is no bar, no New button and the top bar keeps Search', async () => {
+    const { page } = narrow
+    await sleep(500)
+    if ((await page.locator(bar).count()) || (await page.locator(plus).count())) throw new Error('the phone bar in a narrow window with a mouse')
+    await page.locator('header button[title^="Search"]').waitFor({ timeout: 3000 })
+    if (shots) await page.screenshot({ path: path.join(shots, 'bar-narrow-window.png') })
+  })
+  await narrow.context.close()
 
   const wide = await session(desktop)
   current = wide.page

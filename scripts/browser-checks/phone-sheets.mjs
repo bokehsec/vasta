@@ -3,8 +3,8 @@
 // page; a tap on the dimmed area closes it without touching what is under it; the handle pulled down
 // closes it (a short pull springs back); Back closes only the sheet and the page stays; a long press
 // on a task (the right-click menu) is a sheet too, and its "Pin to sidebar" submenu takes the list's
-// place with a Back row; the Sort menu is one; at desktop width (1280×800) the same menus are still
-// pop-ups. SHOTS=<dir> also saves screenshots of the sheets.
+// place with a Back row; the Sort menu is one; at desktop width (1280×800), and in a narrow
+// window with a mouse (420×800), the same menus are still pop-ups. SHOTS=<dir> also saves screenshots of the sheets.
 //   node phone-sheets.mjs [chromium|webkit] [base]      ALL=1: go on after a failing step
 import { mkdirSync, mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -19,6 +19,8 @@ if (shots) mkdirSync(shots, { recursive: true })
 
 const phone = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, ...(engine === 'webkit' ? {} : { isMobile: true }), locale: 'en-US', timezoneId: 'America/Toronto' }
 const desktop = { viewport: { width: 1280, height: 800 }, locale: 'en-US', timezoneId: 'America/Toronto' }
+// A narrow window on a desktop (the app's can be 420px wide): a mouse, so no sheets.
+const narrowWindow = { viewport: { width: 420, height: 800 }, locale: 'en-US', timezoneId: 'America/Toronto' }
 const launched = engine === 'webkit' ? undefined : await chromium.launch()
 const open = (options) => (launched ? launched.newContext(options) : webkit.launchPersistentContext(mkdtempSync(path.join(tmpdir(), 'vasta-phone-sheets-')), options))
 const problems = []
@@ -267,6 +269,23 @@ try {
     await gone(page, '[role=menu]', 'Escape closes the menus')
   })
   await wide.context.close()
+
+  const narrow = await session(narrowWindow)
+  current = narrow.page
+  await scenario('in a narrow window with a mouse the More menu and the context menu are still pop-ups', async () => {
+    const { page } = narrow
+    await moreButton(page).click()
+    await page.getByText('Type settings…').waitFor()
+    if ((await page.locator(sheet).count()) || (await page.locator(backdrop).count())) throw new Error('a sheet in a narrow window with a mouse')
+    await page.keyboard.press('Escape')
+    await gone(page, '[data-overlay]', 'Escape closes the pop-up')
+    await longPress(page, await firstTask(page))
+    await page.locator('[role=menu]').waitFor()
+    if ((await page.locator(sheet).count()) || (await page.locator(backdrop).count())) throw new Error('a sheet for the context menu in a narrow window with a mouse')
+    await page.keyboard.press('Escape')
+    await gone(page, '[role=menu]', 'Escape closes the menu')
+  })
+  await narrow.context.close()
 
   if (failed.length) throw new Error(`failed: ${failed.join(' | ')}`)
   if (problems.length) throw new Error(problems.join('\n'))

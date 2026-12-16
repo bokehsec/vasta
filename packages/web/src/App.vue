@@ -26,7 +26,7 @@ import { keepsScroll } from './lib/scroll-memory.ts'
 import { installShortcuts } from './lib/shortcuts.ts'
 import { checkSession, session } from './lib/session.ts'
 import { ui, workspace } from './lib/state.ts'
-import { isInstalledApp, isPhone, keyboardInset, startsDrawerSwipe } from './lib/viewport.ts'
+import { isInstalledApp, isPhone, isTouchPhone, keyboardInset, startsDrawerSwipe } from './lib/viewport.ts'
 import LoginView from './views/LoginView.vue'
 
 const route = useRoute()
@@ -70,7 +70,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 onBeforeUnmount(installShortcuts())
 // The bottom bar and its New button (PhoneBar): the room they take is set here, on the root so the
 // toasts (teleported to <body>) read it too. <main> ends at the bar; AppToast floats above the button.
-const barShown = computed(() => phoneBarShown(isPhone.value, keyboardInset.value))
+// A touch phone only: a narrow window with a mouse keeps the sidebar's New and the top bar's Search.
+const barShown = computed(() => phoneBarShown(isTouchPhone.value, keyboardInset.value))
 watchEffect(() => {
   document.documentElement.style.setProperty('--phone-bar-space', phoneBarSpace(barShown.value))
   document.documentElement.style.setProperty('--phone-float-space', phoneFloatSpace(barShown.value))
