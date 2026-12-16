@@ -46,7 +46,7 @@ import { colorSource, objectIconClass, tagAncestors, tagColor } from '../lib/tag
 import { displayTitle, formatDate, formatRelative } from '../lib/format.ts'
 import { propName, t, tc, typeName, typePluralName } from '../lib/i18n.ts'
 import { PROPERTY_KINDS, formulaValue, kindIcon, newPropertyDef } from '../lib/properties.ts'
-import { lastError, loadWorkspace, primeFromObject, replaceType, systemType, typesById, workspace } from '../lib/state.ts'
+import { lastError, loadWorkspace, primeFromObject, replaceType, systemType, typesById, ui, workspace } from '../lib/state.ts'
 import { personName, sharedSpace } from '../lib/people.ts'
 import { openMenuAt, promptDialog, type MenuItem } from '../lib/overlays.ts'
 import { clearOtherDefaults, deleteTemplate, loadTemplates, previewTemplate, rememberTemplate, saveAsTemplate, templateFill, templatesOf } from '../lib/templates.ts'
@@ -201,6 +201,14 @@ watch(
  * the side pane and as a template it stays below the title as before.
  */
 const boardLayout = computed(() => (isWhiteboard.value || isDashboard.value) && !embedded.value && !inPane.value && !info.value)
+// The phone's New button stays away while a whiteboard fills the page (PhoneBar). The page says so, not the pane or an embed.
+const ownPage = computed(() => !embedded.value && !inPane.value)
+watch(
+  () => isWhiteboard.value && boardLayout.value,
+  (fills) => ownPage.value && (ui.whiteboardPage = fills),
+  { immediate: true }
+)
+onBeforeUnmount(() => ownPage.value && (ui.whiteboardPage = false))
 const DETAILS_KEY = 'vasta.board-details'
 const detailsOpen = ref(readFlag(DETAILS_KEY))
 watch(detailsOpen, (open) => writeFlag(DETAILS_KEY, open))
