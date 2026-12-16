@@ -13,7 +13,9 @@ GitHub release page.
   back to the top of its page (the calendar to today). A round New button above it on the right
   makes a new object of the type whose page is open, or asks which type, as New in the sidebar
   does. The bar goes while the keyboard is up, and the menu at the top left still opens the
-  sidebar. Search moved from the top bar into it. On a larger screen nothing changes.
+  sidebar. Search moved from the top bar into it. On a whiteboard the New button stays away, so
+  the board's zoom and undo buttons are free. On a larger screen, and in a narrow window used with
+  a mouse, nothing changes.
   ([#NNN](https://github.com/ariedotme/vasta/pull/NNN), @bokehsec)
 
 - **Choose the places in the bottom bar of a phone.** Settings › Appearance has a "Phone bottom bar"
@@ -29,7 +31,8 @@ GitHub release page.
   menu, Sort, Group, date and property pickers, right-click and long-press menus) are now a sheet
   along the bottom of the screen, within reach of your thumb: a grab handle, rows at least 44px
   high and a dimmed page behind it. Tap the dimmed area, pull the handle down, or press Back to
-  close it; a submenu slides in with a Back row at its top. On a larger screen nothing changes.
+  close it; a submenu slides in with a Back row at its top. On a larger screen, and in a narrow window
+  used with a mouse, nothing changes.
   ([#NNN](https://github.com/ariedotme/vasta/pull/NNN), @bokehsec)
 
 - **Tables and boards fit a phone.** A table (a type's table view, a query, one in a page) is drawn

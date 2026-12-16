@@ -3,7 +3,8 @@
 // person chose (lib/phone-bar-choice.ts, lib/phone-places.ts),
 // with the round New button above it on the right: on a type's page it makes a new object of that
 // type, as the page's own "+" does; elsewhere it asks which type, as the sidebar's New does. The
-// drawer (z-30) and dialogs and sheets (z-40, z-50) cover both. Hidden while the on-screen keyboard
+// drawer (z-30) and dialogs and sheets (z-40, z-50) cover both. On a whiteboard's page the button is
+// away: the board's zoom and undo buttons are in that corner. Hidden while the on-screen keyboard
 // is up (App.vue sets --phone-bar-space, which everything that must clear the bar reads).
 import { computed, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
@@ -47,6 +48,7 @@ async function pickType(type: ObjectType) {
 
 <template>
   <button
+    v-if="!ui.whiteboardPage"
     ref="newButton"
     class="fixed right-4 z-20 grid h-[52px] w-[52px] place-items-center rounded-full bg-ink text-surface shadow-lg active:opacity-80"
     :style="{ bottom: `calc(env(safe-area-inset-bottom) + ${BAR_HEIGHT} + (${NEW_BUTTON_ROOM} - 52px) / 2)` }"
