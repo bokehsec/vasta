@@ -1,6 +1,6 @@
 // Screen size and input kind, as reactive flags. "Phone" is below Tailwind's `md` breakpoint,
 // where the sidebar becomes a drawer; "touch" is a device without hover (phones, tablets).
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 
 function mediaFlag(query: string) {
   const flag = ref(false)
@@ -13,6 +13,11 @@ function mediaFlag(query: string) {
 
 export const isPhone = mediaFlag('(max-width: 767px)')
 export const isTouch = mediaFlag('(hover: none)')
+/**
+ * A phone in the hand: narrow and without hover. A narrow window on a desktop (the app's can be
+ * 420px wide) is `isPhone` alone: it has a mouse, so it keeps what a mouse uses (the pop-up menus).
+ */
+export const isTouchPhone = computed(() => isPhone.value && isTouch.value)
 
 /**
  * How far the on-screen keyboard (or anything else shrinking the visual viewport from below) covers

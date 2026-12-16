@@ -12,7 +12,8 @@ GitHub release page.
   menu, Sort, Group, date and property pickers, right-click and long-press menus) are now a sheet
   along the bottom of the screen, within reach of your thumb: a grab handle, rows at least 44px
   high and a dimmed page behind it. Tap the dimmed area, pull the handle down, or press Back to
-  close it; a submenu slides in with a Back row at its top. On a larger screen nothing changes.
+  close it; a submenu slides in with a Back row at its top. On a larger screen, and in a narrow window
+  used with a mouse, nothing changes.
   ([#NNN](https://github.com/ariedotme/vasta/pull/NNN), @bokehsec)
 
 ## 0.16.0 (2026-12-14)
