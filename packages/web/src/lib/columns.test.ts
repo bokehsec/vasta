@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { builtinTypeId, createBuiltinTypes, type ObjectSummary, type ObjectType } from '@vasta/core'
-import { listFields, listSettings, rowFields } from './columns.ts'
+import { listFields, listSettings, rowFields, rowFieldsFromTable, tableColumns } from './columns.ts'
 import { formulaValue } from './properties.ts'
 
 // The field menus read the workspace's types, which need the app's state: stand in for them.
@@ -111,5 +111,30 @@ describe('fields on list rows', () => {
     expect(rowFields(summary({}), book, fields)).toEqual([])
     const object = summary({ tagIds: ['tag'], collectionIds: ['collection'], date: { start: at, resolution: 'day' }, media: { host: 'example.com' }, createdVia: 'codex', updatedVia: 'claude' })
     expect(rowFields(object, book, fields).map((f) => f.field)).toEqual(fields.filter((f) => f.on).map((f) => f.field))
+  })
+})
+
+describe('a table drawn as rows', () => {
+  /** The book table showing exactly these columns, in this order (every other field hidden). */
+  const table = (...shown: string[]) => {
+    const rest = tableColumns(undefined, ['book']).map((c) => c.field).filter((f) => !shown.includes(f))
+    return tableColumns({ columns: [...shown.map((field) => ({ field })), ...rest.map((field) => ({ field, hidden: true }))] }, ['book'])
+  }
+
+  it('shows the visible columns in the table’s order, without the title', () => {
+    const fields = rowFieldsFromTable(table('title', 'pages', 'tags', 'read'))
+    expect(fields.map((f) => f.field)).toEqual(['pages', 'tags', 'read'])
+    expect(fields.every((f) => f.on)).toBe(true)
+    expect(rowFieldsFromTable(table('title', 'read', 'pages')).map((f) => f.field)).toEqual(['read', 'pages'])
+  })
+
+  it('leaves out hidden columns and who made or changed an object', () => {
+    expect(rowFieldsFromTable(table('title', 'updatedBy', 'read')).map((f) => f.field)).toEqual(['read'])
+  })
+
+  it('skips empty values of an object when the row is drawn', () => {
+    const fields = rowFieldsFromTable(table('title', 'pages', 'read', 'notes'))
+    const object = summary({ props: { pages: { kind: 'number', value: 120 }, read: { kind: 'checkbox', value: false }, notes: { kind: 'text', value: '' } } })
+    expect(rowFields(object, book, fields).map((f) => f.field)).toEqual(['pages'])
   })
 })

@@ -54,6 +54,21 @@ It is away on the share page (`/share`) and a reminder's (`/remind/…`) too, wh
 buttons there. A page that scrolls in a box of its own marks it `data-page-scroll`, so a tap on the
 place you are on finds it (Today).
 
+**Phone rows**: on a phone a `table` layout is drawn as rows (`ObjectRows`; `ObjectCollection`'s
+`phoneRows` is the one place that decides it, so a type's view, a query and an embedded query all follow):
+line 1 the type icon and the whole title (`font-medium`, `line-clamp-2`), line 2 the table's visible
+columns in its order as `text-xs` values (`RowField`, the renderer list rows use; empty values skipped, no
+headers; chips wrap onto more lines, text is cut short on one). The title's link covers the row
+(`after:absolute after:inset-0`), so a tap anywhere opens the object; links inside a value lie above it.
+Values do not edit in place. A view can choose the
+real table instead on this device (`lib/phone-table.ts`, the Columns menu's "Show as a table on this phone").
+
+**Phone board**: without swimlanes a board's columns are `w-[90cqw]` (of the board's own box, so one in a
+page fits too) with CSS scroll snap (`snap-x snap-mandatory`, off while a card or column is dragged), so one
+column fills the screen and a sliver of the next shows; above the board a row of 44px chips (`border-ink
+bg-ink` for the column in view, which stays in sight) names each column with its count, and a tap scrolls to
+it without moving the page.
+
 **Sidebar top**: Calendar, Inbox and Tasks (⌘1, ⌘2, ⌘3, in that order), the places visited every
 day, above the user's sections; Tasks is never listed again among the types. Today is not a row:
 ⌘D ("day"), G then T.

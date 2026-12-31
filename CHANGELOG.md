@@ -19,6 +19,16 @@ GitHub release page.
   narrow window used with a mouse, nothing changes.
   ([#120](https://github.com/ariedotme/vasta/pull/120), @bokehsec)
 
+- **Tables and boards fit a phone.** A table (a type's table view, a query, one in a page) is drawn
+  as a list of rows on a phone: the whole title, two lines at most, with the table's other columns
+  under it as small values, in the table's order and without the empty ones; no sideways scrolling.
+  Tap a row to open it, as before; values are edited on the object's page. Hiding a column in the
+  table's settings takes it off the rows. A type's table view can still be drawn as the real table on
+  this phone: Columns › Show as a table on this phone. A board shows one column at a time, nearly the
+  screen wide, and a swipe moves to the next; above it a row of chips with each column's name and
+  card count jumps to a column (a board with swimlanes is as before). On a larger screen nothing
+  changes. ([#NNN](https://github.com/ariedotme/vasta/pull/NNN), @bokehsec)
+
 ## 0.17.0 (2026-12-25)
 
 ### Added

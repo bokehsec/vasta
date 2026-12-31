@@ -5,9 +5,12 @@ import { computed, ref } from 'vue'
 import type { Id, TableSettings } from '@vasta/core'
 import { tableColumns, tableSettings, type Column } from '../lib/columns.ts'
 import { t } from '../lib/i18n.ts'
+import { phoneTableOn, setPhoneTable } from '../lib/phone-table.ts'
+import { isPhone } from '../lib/viewport.ts'
 import AppIcon from './AppIcon.vue'
 
-const props = defineProps<{ table: TableSettings | undefined; typeIds: Id[] }>()
+/** `view`: a saved view of a type, which a phone can draw as the real table instead of rows. */
+const props = defineProps<{ table: TableSettings | undefined; typeIds: Id[]; view?: { typeId: Id; viewId: string } }>()
 const emit = defineEmits<{ update: [table: TableSettings | undefined] }>()
 
 const saved = computed(() => tableColumns(props.table, props.typeIds))
@@ -54,6 +57,16 @@ function endDrag() {
 
 <template>
   <div ref="list" class="flex flex-col p-1 text-sm">
+    <button
+      v-if="isPhone && view"
+      class="mb-1 flex items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-hover"
+      :aria-pressed="phoneTableOn(view.typeId, view.viewId)"
+      data-phone-table
+      @click="setPhoneTable(view.typeId, view.viewId, !phoneTableOn(view.typeId, view.viewId))"
+    >
+      {{ t('views.showAsTable') }}
+      <AppIcon v-if="phoneTableOn(view.typeId, view.viewId)" fallback="ph:check" class="ml-auto text-accent" />
+    </button>
     <div class="px-2 pb-1 pt-0.5 text-[11px] font-medium uppercase tracking-wide text-ink-faint">{{ t('views.columns') }}</div>
     <div
       v-for="(column, index) in columns"

@@ -73,6 +73,11 @@ export function listSettings(fields: ListField[], wrap: boolean | undefined): Li
   return { fields: fields.filter((f) => f.on).map((f) => f.field), ...(wrap ? { wrap: true } : {}) }
 }
 
+/** A table drawn as rows (on a phone): its shown columns, in the table's order, as row fields; the title is the row's first line. */
+export function rowFieldsFromTable(columns: Column[]): ListField[] {
+  return columns.filter((c) => !c.hidden && !NOT_IN_ROWS.has(c.field)).map(({ width: _width, hidden: _hidden, wrap: _wrap, ...field }) => ({ ...field, on: true }))
+}
+
 /** The fields a row shows for this object, in order: those its type has (properties) and that have a value. */
 export function rowFields(object: ObjectSummary, type: ObjectType | undefined, fields: ListField[]): ListField[] {
   return fields.flatMap((field) => {

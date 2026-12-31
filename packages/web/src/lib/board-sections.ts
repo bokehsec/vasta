@@ -55,3 +55,14 @@ export function toggleKey(current: string[] | undefined, key: string): string[] 
   else set.add(key)
   return set.size ? [...set] : undefined
 }
+
+/** The key of the column whose left edge is nearest `edge` (a phone's board shows the column at its left edge); '' for no columns. */
+export function nearestColumn(lefts: Iterable<[key: string, left: number]>, edge: number): string {
+  let best = ''
+  let distance = Infinity
+  for (const [key, left] of lefts) {
+    const d = Math.abs(left - edge)
+    if (d < distance) [best, distance] = [key, d]
+  }
+  return best
+}

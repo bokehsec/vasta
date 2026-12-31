@@ -247,7 +247,10 @@ does not name (a property added later) come after the listed ones; without setti
 shows the title, tags, the types' properties and last edited. Property cells edit their value in
 place (`components/ObjectCollection.vue`, with the object page's `PropertyValueEditor`), except
 formulas and rich text: a cell saves only its field (`setProperty` in `lib/actions.ts`, the fetched
-object as the save's base), so a field changed elsewhere meanwhile is kept.
+object as the save's base), so a field changed elsewhere meanwhile is kept. On a phone (below 768px)
+a table is drawn as rows instead (`components/ObjectRows.vue`): the title, then the visible columns'
+values in the table's order, read-only; a type's view can be set to show the table on that device
+(`lib/phone-table.ts`, local to the device, not saved on the view).
 
 **Boards** (the `kanban` layout, `components/BoardView.vue`): a column per group of the view's
 group field, with `ViewDef.board` / `QueryDef.board` (`BoardSettings`) for the rest:
@@ -259,7 +262,8 @@ its own a board keeps a **manual order**: a card's place is the prop `rank`
 neighbours' (fractional indexing), so a move writes only that card and moves on two devices merge
 (equal keys fall back to the ids); cards without a rank come after the ranked ones, newest first,
 and get one when a card is dropped next to them. Dragging a card within a column of a board
-sorted by a field puts the view back in the manual order. A drop writes the card's column and lane
+sorted by a field puts the view back in the manual order. On a phone a board without swimlanes shows one
+column at a time (scroll snapping, with a row of column chips above it). A drop writes the card's column and lane
 values and its rank in one save (`lib/board.ts`); dragging uses pointer events, so a finger drags
 after a long press (where phones also open a menu: not on boards) and a quick swipe scrolls. "+"
 at the bottom of a column makes a card with that column's (and lane's) value. The built-in Task
